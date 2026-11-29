@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Dry run or reset password
+        description: Dry run, reset password, or replace login
         type: choice
-        options: [dry-run, reset]
+        options: [dry-run, reset, replace-login]
         default: dry-run
         required: true
       confirm_fingerprint:
-        description: SHA-256 target fingerprint from the verified dry run (reset only)
+        description: SHA-256 target fingerprint from the verified dry run (changes only)
         type: string
         required: false
 
@@ -53,3 +53,12 @@ jobs:
           RECOVERY_CONFIRM_FINGERPRINT: ${{ inputs.confirm_fingerprint }}
           RECOVERY_FINGERPRINT_ONLY: 'true'
         run: bun --no-env-file run db:recover-superadmin --reset
+      - name: Replace login email and password
+        if: inputs.operation == 'replace-login'
+        env:
+          RECOVERY_DATABASE_URL: ${{ secrets.RECOVERY_DATABASE_URL }}
+          RECOVERY_NEW_EMAIL: ${{ secrets.RECOVERY_NEW_EMAIL }}
+          RECOVERY_NEW_PASSWORD: ${{ secrets.RECOVERY_NEW_PASSWORD }}
+          RECOVERY_CONFIRM_FINGERPRINT: ${{ inputs.confirm_fingerprint }}
+          RECOVERY_FINGERPRINT_ONLY: 'true'
+        run: bun --no-env-file run db:recover-superadmin --replace-login

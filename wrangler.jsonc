@@ -8,8 +8,7 @@
       "/*",
       "!/frames/frame_*.webp",
       "!/assets/3d/banyuwangi_map.glb",
-      "!/assets/3d/banyuwangi_map.webp",
-      "!/assets/landing/collaboration.mp4"
+      "!/assets/3d/banyuwangi_map.webp"
     ]
   },
   "durable_objects": { "bindings": [{ "name": "TURNSTILE_CHALLENGES", "class_name": "TurnstileChallenge" }] },

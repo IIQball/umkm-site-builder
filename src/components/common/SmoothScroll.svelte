@@ -36,6 +36,7 @@
     gsap.registerPlugin(ScrollTrigger);
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const paceHomepage = window.location.pathname === '/' && !prefersReducedMotion;
 
     lenis = new LenisClass({
       autoRaf: false,
@@ -50,6 +51,15 @@
       anchors: true,
       stopInertiaOnNavigate: true,
       allowNestedScroll: true,
+      virtualScroll: (data) => {
+        if (!paceHomepage || data.event.type !== 'wheel' || data.event.ctrlKey || !lenis) return true;
+
+        const pending = lenis.targetScroll - lenis.animatedScroll;
+        const reversing = pending * data.deltaY < 0;
+        const next = Math.max(-155, Math.min(155, (reversing ? 0 : pending) + data.deltaY));
+        data.deltaY = next - pending;
+        return true;
+      },
       prevent: (node) => {
         return (
           node.closest?.(

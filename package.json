@@ -21,7 +21,8 @@
     "format": "prettier --write src",
     "test": "vitest",
     "test:unit": "vitest run --reporter=verbose",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "db:recover-superadmin": "bun --no-env-file src/db/recover-superadmin.mjs"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.7",

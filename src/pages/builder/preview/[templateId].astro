@@ -11,6 +11,10 @@ import { migrateTemplateConfig } from '@/lib/templates';
 export const prerender = false;
 
 const currentUser = await getAuthenticatedUser(Astro.request);
+if (!currentUser) {
+  const targetUrl = `${Astro.url.pathname}${Astro.url.search}`;
+  return Astro.redirect(`/auth/login?redirect=${encodeURIComponent(targetUrl)}`);
+}
 const { templateId } = Astro.params;
 
 if (!templateId) {

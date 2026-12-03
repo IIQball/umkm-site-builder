@@ -19,7 +19,8 @@ export interface AppNotificationItem {
   createdAt?: string | Date;
 }
 
-export function getNotificationIcon(type: string): string {
+export function getNotificationIcon(type: string, reason?: unknown): string {
+  if (reason === 'payout_failed') return 'account_balance';
   if (type === 'user_registered') return 'person_add';
   if (type === 'template_submitted') return 'palette';
   if (type === 'template_reviewed') return 'fact_check';
@@ -33,6 +34,9 @@ export function getNotificationLink(
   notif: Partial<AppNotificationItem> | null | undefined,
   userRole?: string
 ): string {
+  if (notif?.metadata?.reason === 'payout_failed') {
+    return userRole === 'admin' ? '/admin/wallet' : userRole === 'designer' ? '/designer/wallet' : '/admin/wallet';
+  }
   const type = notif?.type;
   if (type === 'user_registered') return '/superadmin/users';
   if (type === 'template_submitted') return '/superadmin/templates';
@@ -51,6 +55,11 @@ export function getNotificationLink(
     return '/superadmin/users';
   }
   return '#';
+}
+
+export function isLongNotificationMessage(message?: string | null): boolean {
+  const trimmed = (message ?? '').trim();
+  return trimmed.length > 90 || trimmed.includes('\n');
 }
 
 export interface NotificationTab {

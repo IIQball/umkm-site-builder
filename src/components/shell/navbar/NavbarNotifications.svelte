@@ -1,20 +1,18 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { fade, fly, scale, slide } from "svelte/transition";
+  import { fade, fly, scale } from "svelte/transition";
   import { cubicOut, backOut } from "svelte/easing";
   import Button from "@/components/ui/Button.svelte";
-  import { formatDate } from "@/lib/utils/format";
   import { apiFetch } from "@/lib/api/parse-response";
   import { toast } from "@/lib/toast";
   import type { AuthenticatedUser } from "@/lib/auth";
   import {
-    getNotificationIcon,
-    getNotificationLink,
     filterNotifications,
     buildNotificationTabs,
     type AppNotificationItem,
   } from "./notification.helpers";
   import NotificationDeleteModal from "./NotificationDeleteModal.svelte";
+  import NotificationItem from "./NotificationItem.svelte";
 
   export let user: AuthenticatedUser | null = null;
   let notifications: AppNotificationItem[] = [];
@@ -23,8 +21,19 @@
   let isLoading = true;
   let activeTab = "all";
   let notificationToDelete: string | null = null;
+  let expandedIds = new Set<string>();
   let containerRef: HTMLDivElement;
   let modalClosedAt = 0;
+
+  const toggleExpandMessage = (id: string) => {
+    const next = new Set(expandedIds);
+    if (next.has(id)) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+    expandedIds = next;
+  };
 
   const toggleDropdown = () => {
     isOpen = !isOpen;
@@ -233,36 +242,14 @@
           </div>
         {:else}
           {#each filteredNotifications as notif (notif.id)}
-            <div out:slide={{ duration: 180, easing: cubicOut }}>
-              <a
-                href={getNotificationLink(notif, user?.role)}
-                on:click={() => markAsRead(notif.id, notif.isRead)}
-                class="flex items-start gap-3 px-3.5 sm:px-4 py-3 hover:bg-nested transition-colors group {notif.isRead ? '' : 'bg-primary/5'}"
-              >
-                <div class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
-                  <span class="material-symbols-outlined text-[16px]">{getNotificationIcon(notif.type)}</span>
-                </div>
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center justify-between gap-1.5">
-                    <p class="text-xs sm:text-[13px] {notif.isRead ? 'font-medium text-secondary' : 'font-bold text-main'} leading-tight truncate">
-                      {notif.title}
-                    </p>
-                    {#if !notif.isRead}
-                      <span class="w-2 h-2 rounded-full bg-primary shrink-0"></span>
-                    {/if}
-                  </div>
-                  <p class="text-[11.5px] leading-relaxed {notif.isRead ? 'text-muted' : 'text-secondary'} line-clamp-2 mt-0.5">
-                    {notif.message}
-                  </p>
-                  <p class="text-2xs text-muted/70 mt-1">
-                    {formatDate(notif.createdAt, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                  </p>
-                </div>
-                <Button variant="ghost" size="icon" class="opacity-0 group-hover:opacity-100 transition-opacity w-7 h-7 min-w-[28px] min-h-[28px] rounded-lg hover:bg-error/10 text-muted hover:text-error shrink-0" on:click={(e) => { e.detail?.preventDefault?.(); e.detail?.stopPropagation?.(); notificationToDelete = notif.id ?? null; }} title="Hapus notifikasi">
-                  <span class="material-symbols-outlined text-[15px]">delete</span>
-                </Button>
-              </a>
-            </div>
+            <NotificationItem
+              {notif}
+              userRole={user?.role}
+              isExpanded={expandedIds.has(notif.id)}
+              onMarkRead={markAsRead}
+              onToggleExpand={toggleExpandMessage}
+              onRequestDelete={(id) => (notificationToDelete = id)}
+            />
           {/each}
         {/if}
       </div>

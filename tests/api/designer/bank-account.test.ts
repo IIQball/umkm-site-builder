@@ -242,7 +242,7 @@ describe('Designer Bank Account API Endpoint', () => {
         body: JSON.stringify({
           bankCode: 'MANDIRI',
           bankName: 'Bank Mandiri',
-          accountNumber: '44444444',
+          accountNumber: '4444444444',
           accountHolder: 'John Doe',
         }),
       });

@@ -209,6 +209,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
         if (pathname.startsWith('/api/')) {
           return jsonError('Silakan masuk terlebih dahulu untuk melanjutkan.', 401, undefined, 'UNAUTHORIZED');
         }
+        if (pathname.startsWith('/builder/preview')) {
+          const targetUrl = `${pathname}${context.url.search}`;
+          return context.redirect(`/auth/login?redirect=${encodeURIComponent(targetUrl)}`);
+        }
         return context.redirect('/401');
       }
 

@@ -3,7 +3,7 @@ import { createXenditDisbursement, processDisbursementWebhook } from '@/services
 import { xenditClient } from '@/lib/finance/xendit';
 import { db } from '@/lib/db/client';
 import { withTransaction } from '@/lib/db/transaction';
-import { payoutRequests, wallets, walletMutations } from '@/db/schema';
+import { payoutRequests, wallets, walletMutations, notifications } from '@/db/schema';
 
 // Mock DB client
 vi.mock('@/lib/db/client', () => {
@@ -31,6 +31,7 @@ vi.mock('@/lib/finance/xendit', () => {
 
 describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
   const mockSelect = db.select as unknown as Mock;
+  const mockInsert = db.insert as unknown as Mock;
   const mockUpdate = db.update as unknown as Mock;
   const mockTransaction = withTransaction as unknown as Mock;
   const mockCreateDisbursement = xenditClient.createDisbursement as unknown as Mock;
@@ -242,6 +243,73 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
       expect(mockTx.update).toHaveBeenCalledWith(wallets);
       // Assert wallet mutation was inserted
       expect(mockTx.insert).toHaveBeenCalledWith(walletMutations);
+    });
+
+    it('stores descriptive error and notifies both admin and designer on INVALID_DESTINATION failure', async () => {
+      mockSelect.mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([
+              {
+                id: 'po_invalid_dest',
+                userId: 'des_999',
+                amount: 150000,
+                status: 'processing',
+              },
+            ]),
+          }),
+        }),
+      });
+
+      const mockPayoutSet = vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue([]),
+      });
+      const mockTx = {
+        update: vi.fn().mockReturnValue({
+          set: mockPayoutSet,
+        }),
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([
+                { id: 'w_999', balance: 50000, availableBalance: 50000 },
+              ]),
+            }),
+          }),
+        }),
+        insert: vi.fn().mockReturnValue({
+          values: vi.fn().mockResolvedValue([]),
+        }),
+      };
+
+      mockTransaction.mockImplementationOnce(async (cb: (tx: unknown) => Promise<unknown>) => cb(mockTx));
+
+      // Mock admin lookup for notification dispatch
+      mockSelect.mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([{ id: 'adm_1', role: 'admin' }]),
+        }),
+      });
+
+      const mockNotifValues = vi.fn().mockResolvedValue([]);
+      mockInsert.mockReturnValueOnce({ values: mockNotifValues });
+
+      await processDisbursementWebhook({
+        payoutRequestId: 'po_invalid_dest',
+        status: 'FAILED',
+        failure_code: 'INVALID_DESTINATION',
+      });
+
+      expect(mockPayoutSet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'rejected',
+          gatewayMessage: expect.stringContaining('INVALID_DESTINATION'),
+        })
+      );
+      expect(mockInsert).toHaveBeenCalledWith(notifications);
+      const insertedRows = mockNotifValues.mock.calls[0][0] as Array<{ userId: string; title: string }>;
+      expect(insertedRows.map((r) => r.userId)).toEqual(expect.arrayContaining(['des_999', 'adm_1']));
+      expect(insertedRows[0].title).toContain('Pencairan Dana Gagal');
     });
   });
 });

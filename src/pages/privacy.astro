@@ -1,12 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { getPlatformSettings } from '@/services/finance';
 
 export const prerender = false;
-
-const settings = await getPlatformSettings();
-const contactPhone = settings.contactPhone || '085736653639';
-const contactEmail = settings.contactEmail || 'support@pinoka.id';
 ---
 
 <BaseLayout
@@ -168,16 +163,11 @@ const contactEmail = settings.contactEmail || 'support@pinoka.id';
 
         <section class="space-y-3">
           <h2 class="text-base sm:text-lg font-bold text-main font-heading text-left">
-            7. Saluran Kontak dan Pembaruan Kebijakan
+            7. Pembaruan Kebijakan
           </h2>
           <p>
-            Kebijakan Privasi ini dapat kami perbarui secara berkala mengikuti inovasi fitur sistem atau regulasi perlindungan data yang berlaku di Republik Indonesia. Untuk pertanyaan atau bantuan seputar privasi data Anda, silakan hubungi saluran resmi kami:
+            Kebijakan Privasi ini dapat kami perbarui secara berkala mengikuti inovasi fitur sistem atau regulasi perlindungan data yang berlaku di Republik Indonesia. Pembaruan akan dicantumkan dengan tanggal pembaruan terbaru di bagian atas dokumen ini.
           </p>
-          <div class="p-4 rounded-2xl bg-nested border border-border space-y-1.5 text-xs sm:text-sm mt-3">
-            <p class="font-bold text-main">Saluran Narahubung Resmi Pinoka:</p>
-            <p>WhatsApp / Telepon: <span class="font-mono font-medium text-main">{contactPhone}</span></p>
-            <p>Email Dukungan: <span class="font-mono font-medium text-main">{contactEmail}</span></p>
-          </div>
         </section>
       </div>
     </article>

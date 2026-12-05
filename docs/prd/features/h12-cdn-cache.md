@@ -8,7 +8,7 @@ Optimizes SSR storefront pages for CDN caching by adding response headers (Cache
 
 ## 2. Why
 
-Storefront pages (`/storefront/[subdomain]`) are read-heavy, public, and cacheable. CDN caching reduces latency and server load. Frontend optimizations improve Core Web Vitals scores.
+Storefront pages (`https://[subdomain].[main-domain]/`) are read-heavy, public, and cacheable. CDN caching reduces latency and server load. Frontend optimizations improve Core Web Vitals scores.
 
 Personas: Tenant (faster storefront), Visitor (faster load), Platform (reduced compute).
 
@@ -36,7 +36,7 @@ Personas: Tenant (faster storefront), Visitor (faster load), Platform (reduced c
 
 | Screen / route | Purpose | States to build |
 |---|---|---|
-| `/storefront/[subdomain]` (SSR) | Store public page | loading, error, loaded |
+| `https://[subdomain].[main-domain]/` (SSR) | Store public page | loading, error, loaded |
 
 Every state builds correctly with cache headers present.
 
@@ -56,7 +56,7 @@ No new endpoints. Modifies SSR response of existing route.
 
 | Method | Route | Header change |
 |---|---|---|
-| GET | `/storefront/[subdomain]` | `Cache-Control: public, max-age=3600` + `Surrogate-Control: max-age=86400` |
+| GET | `https://[subdomain].[main-domain]/` | `Cache-Control: public, max-age=3600` + `Surrogate-Control: max-age=86400` |
 
 ## 8. Permissions
 

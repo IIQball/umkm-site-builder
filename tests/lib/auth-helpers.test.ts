@@ -1,9 +1,4 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-import { db, users } from '@/db';
-import {
-  auth,
-  type AuthenticatedUser,
-} from '@/lib/auth';
 
 vi.mock('@/lib/db/client', () => {
   const mockDb = {
@@ -15,6 +10,20 @@ vi.mock('@/lib/db/client', () => {
   };
   return { db: mockDb, getDb: () => mockDb };
 });
+
+vi.mock('@/lib/auth', () => ({
+  auth: {
+    api: {
+      getSession: vi.fn(),
+    },
+  },
+}));
+
+import { db, users } from '@/db';
+import {
+  auth,
+  type AuthenticatedUser,
+} from '@/lib/auth';
 
 type UserRecord = typeof users.$inferSelect;
 type SessionResult = Awaited<ReturnType<typeof auth.api.getSession>>;
@@ -86,8 +95,10 @@ async function testGetAuthenticatedUser(request: Request): Promise<Authenticated
 }
 
 describe('Auth Helper Functions', () => {
+  const mockGetSession = auth.api.getSession as unknown as Mock;
+
   beforeEach(() => {
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('getRedirectUrlForRole', () => {
@@ -195,7 +206,7 @@ describe('Auth Helper Functions', () => {
         deletedAt: null,
       };
 
-      vi.spyOn(auth.api, 'getSession').mockResolvedValue(mockSession);
+      mockGetSession.mockResolvedValue(mockSession);
       (db.query.users.findFirst as unknown as Mock).mockResolvedValueOnce(mockDbUser);
 
       const request = new Request('http://localhost:4321/api/test', {
@@ -210,7 +221,7 @@ describe('Auth Helper Functions', () => {
     });
 
     it('returns null when no session and no dev header present', async () => {
-      vi.spyOn(auth.api, 'getSession').mockResolvedValue(null);
+      mockGetSession.mockResolvedValue(null);
 
       const request = new Request('http://localhost:4321/api/test');
       const user = await testGetAuthenticatedUser(request);
@@ -219,7 +230,7 @@ describe('Auth Helper Functions', () => {
 
     it('falls back to dev header x-user-id when available', async () => {
       const now = new Date();
-      vi.spyOn(auth.api, 'getSession').mockResolvedValue(null);
+      mockGetSession.mockResolvedValue(null);
 
       const mockDbUser: UserRecord = {
         id: 'usr_dev_456',

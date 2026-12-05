@@ -1,0 +1,71 @@
+---
+import StorefrontLayout from "@/layouts/StorefrontLayout.astro";
+import StorefrontDynamicPage from "@/components/storefront/StorefrontDynamicPage.svelte";
+import type { StorefrontPageData } from "@/types";
+
+interface Props {
+  data: StorefrontPageData;
+}
+
+const { data } = Astro.props;
+const { heroImageUrl, googleFontsUrl, themeCss, safeStore } = data;
+const isUnsplashHero = heroImageUrl.includes("images.unsplash.com");
+const preloadHeroHref = isUnsplashHero
+  ? heroImageUrl.replace("w=1200", "w=500").replace("q=80", "q=75")
+  : heroImageUrl;
+const preloadHeroSrcset = isUnsplashHero
+  ? `${preloadHeroHref} 500w, ${heroImageUrl} 1200w`
+  : undefined;
+---
+
+<StorefrontLayout
+  title={data.title}
+  description={data.description}
+  image={data.image}
+  favicon={data.favicon}
+>
+  <Fragment slot="head">
+    <link
+      rel="preload"
+      as="image"
+      href={preloadHeroHref}
+      imagesrcset={preloadHeroSrcset}
+      imagesizes="(max-width: 640px) 100vw, 600px"
+      fetchpriority="high"
+    />
+    {googleFontsUrl && (
+      <link
+        rel="stylesheet"
+        href={googleFontsUrl}
+        media="print"
+        onload="this.media='all'"
+      />
+    )}
+    <style is:inline set:html={themeCss} />
+  </Fragment>
+
+  <StorefrontDynamicPage
+    client:load
+    config={data.finalConfig}
+    store={safeStore}
+    products={data.storeProducts}
+    categories={data.categories}
+    isOpen={data.isOpen}
+    viewModeOverride={data.initialViewMode}
+  />
+
+  {safeStore.id && (
+    <script is:inline define:vars={{ storeId: safeStore.id }}>
+      if (typeof window !== "undefined" && storeId) {
+        try {
+          fetch("/api/analytics/track", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ storeId: storeId, eventType: "store_view" }),
+            keepalive: true,
+          }).catch(function () {});
+        } catch (_err) {}
+      }
+    </script>
+  )}
+</StorefrontLayout>

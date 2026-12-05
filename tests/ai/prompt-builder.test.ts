@@ -4,7 +4,7 @@ import { ValidationError } from '@/lib/utils/validation';
 import { UMKM_COLOR_PALETTES } from '@/services/ai/rules/logo-design-rules';
 import { resetOpenAIClient } from '@/lib/openai';
 
-const { mockCreate, MockAPIError, MockOpenAI } = vi.hoisted(() => {
+vi.mock('openai', () => {
   const mockCreate = vi.fn();
 
   class MockAPIError extends Error {
@@ -23,15 +23,19 @@ const { mockCreate, MockAPIError, MockOpenAI } = vi.hoisted(() => {
   });
 
   (MockOpenAI as unknown as Record<string, unknown>).APIError = MockAPIError;
+  (MockOpenAI as unknown as Record<string, unknown>).__mockCreate = mockCreate;
 
-  return { mockCreate, MockAPIError, MockOpenAI };
+  return {
+    default: MockOpenAI,
+    OpenAI: MockOpenAI,
+    APIError: MockAPIError,
+  };
 });
 
-vi.mock('openai', () => ({
-  default: MockOpenAI,
-  OpenAI: MockOpenAI,
-  APIError: MockAPIError,
-}));
+import OpenAI from 'openai';
+
+const mockCreate = (OpenAI as unknown as { __mockCreate: ReturnType<typeof vi.fn> }).__mockCreate;
+const MockAPIError = OpenAI.APIError as unknown as new (status: number, message: string) => Error;
 
 describe('PromptBuilderService - buildLogoPrompt (bun:test)', () => {
   beforeEach(() => {

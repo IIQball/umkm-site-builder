@@ -49,6 +49,37 @@ function renderServiceUnavailableHtml(status: number, message: string): Response
   });
 }
 
+async function finalizeResponse(pathname: string, response: Response): Promise<Response> {
+  if (
+    pathname.startsWith('/_astro/') ||
+    pathname.startsWith('/images/') ||
+    pathname.startsWith('/assets/') ||
+    pathname.startsWith('/fonts/')
+  ) {
+    response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  if ((pathname === '/' || pathname === '') && contentType.includes('text/html')) {
+    const html = await response.text();
+    // Non-render-blocking stylesheet with preload and onload activation
+    const optimizedHtml = html.replace(
+      /<link\s+rel="stylesheet"\s+href="(\/_astro\/[^"]+\.css)"\s*\/?>/gi,
+      '<link rel="preload" href="$1" as="style" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="$1"></noscript>'
+    );
+
+    const newHeaders = new Headers(response.headers);
+    newHeaders.delete('content-length');
+    return new Response(optimizedHtml, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: newHeaders,
+    });
+  }
+
+  return response;
+}
+
 export const onRequest = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
 
@@ -63,23 +94,28 @@ export const onRequest = defineMiddleware(async (context, next) => {
       }
     }
     // --- SUBDOMAIN DIRECT ROUTING ---
-    // Akses toko langsung sub-domain.main-domain tanpa prefix /storefront/
+    // Toko publik hanya diakses langsung melalui subdomain.main-domain (tanpa prefix /storefront/)
     const host = context.request.headers.get('host') || context.url.host;
     const subdomain = extractSubdomain(host);
+    context.locals.subdomain = subdomain;
 
     if (subdomain) {
-      const isFileOrAsset = pathname.includes('.') ||
+      const isAssetOrFrameworkPath =
+        pathname.includes('.') ||
         pathname.startsWith('/_astro/') ||
         pathname.startsWith('/_server-islands/') ||
         pathname.startsWith('/_actions/') ||
         pathname === '/_image' ||
-        pathname.startsWith('/@') ||
-        pathname.startsWith('/api/') ||
-        pathname.startsWith('/storefront/');
+        pathname.startsWith('/@');
 
-      if (!isFileOrAsset) {
-        const targetPath = `/storefront/${subdomain}${pathname === '/' ? '' : pathname}`;
-        return context.rewrite(targetPath);
+      if (!pathname.startsWith('/api/') && !isAssetOrFrameworkPath) {
+        if (pathname !== '/' && pathname !== '') {
+          return new Response(null, { status: 404, statusText: 'Not Found' });
+        }
+
+        context.locals.user = null;
+        context.locals.session = null;
+        return finalizeResponse(pathname, await next());
       }
     }
 
@@ -232,37 +268,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
 
     // Jika bukan rute yang diproteksi, biarkan Astro yang menangani (termasuk 404)
-    const response = await next();
-    if (
-      pathname.startsWith('/_astro/') ||
-      pathname.startsWith('/images/') ||
-      pathname.startsWith('/assets/') ||
-      pathname.startsWith('/fonts/')
-    ) {
-      response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-    }
-
-    // Optimalisasi pengiriman aset landing page
-    const contentType = response.headers.get('content-type') || '';
-
-    if ((pathname === '/' || pathname === '') && contentType.includes('text/html')) {
-      const html = await response.text();
-      // Non-render-blocking stylesheet with preload and onload activation
-      const optimizedHtml = html.replace(
-        /<link\s+rel="stylesheet"\s+href="(\/_astro\/[^"]+\.css)"\s*\/?>/gi,
-        '<link rel="preload" href="$1" as="style" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="$1"></noscript>'
-      );
-
-      const newHeaders = new Headers(response.headers);
-      newHeaders.delete('content-length');
-      return new Response(optimizedHtml, {
-        status: response.status,
-        statusText: response.statusText,
-        headers: newHeaders,
-      });
-    }
-
-    return response;
+    return finalizeResponse(pathname, await next());
   } catch (error) {
     const classified = classifyServerError(error);
     errorLog('MIDDLEWARE', {

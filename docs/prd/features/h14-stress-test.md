@@ -9,7 +9,7 @@
 ## 1. Feature Overview
 
 ### Problem Statement
-- Storefront renders SSR per subdomain via host header detection (`[subdomain].astro`)
+- Storefront renders SSR per subdomain via host header detection (`src/pages/index.astro` + `src/services/stores/storefront.service.ts`)
 - Current SLA target: **<1 second response time** for 95th percentile
 - Need to validate platform can handle 50+ concurrent store domain resolutions simultaneously
 - Frontend rendering causes layout shifts that degrade UX (CLS > 0.1)
@@ -41,7 +41,7 @@
 ### Implementation
 **File:** `scripts/load-test.ts`
 
-Creates HTTP requests to `/storefront/[subdomain]` with 50 concurrent test domains:
+Creates HTTP requests to `https://[subdomain].[main-domain]/` with 50 concurrent test domains:
 - Each domain: `store-001` through `store-050`
 - Concurrency: 10 parallel requests
 - Per-store: 5 requests each
@@ -231,14 +231,14 @@ Expected: Script completes with "TEST PASSED" or "TEST FAILED" + metrics
 # Terminal 1
 bun run dev
 
-# Browser: Visit http://localhost:3000/storefront/store-001
+# Browser: Visit http://store-001.localhost:4321/
 # DevTools Console: Watch for [CLS] warnings
 # Expected: Few or no warnings after 3s
 ```
 
 ### Scenario 3: Lighthouse Performance Audit
 ```bash
-# Browser: http://localhost:3000/storefront/store-001
+# Browser: http://store-001.localhost:4321/
 # DevTools → Lighthouse tab
 # Run audit (Desktop, No throttling)
 # Check: Cumulative Layout Shift < 0.1

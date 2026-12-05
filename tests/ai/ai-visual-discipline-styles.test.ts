@@ -17,23 +17,16 @@ import { buildLogoPrompt } from '@/services/ai/prompt-builder.service';
 import { POSTER_STYLES } from '@/lib/validators/ai-poster';
 import { MOCKUP_PRESENTATION_STYLES } from '@/lib/validators/ai-packaging';
 import { LOGO_FONT_FAMILIES } from '@/lib/validators/ai-logo';
-import * as cloudinaryUploader from '@/services/media/cloudinary-uploader';
+import { cloudinary } from '@/lib/cloudinary.server';
 import { setOpenAIClientForTesting, resetOpenAIClient } from '@/lib/openai';
 
-vi.mock('openai', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('openai')>();
-  const { vi } = await import('vitest');
+vi.mock('openai', async () => {
+  const actual = await import('openai/index');
+  const { vi: v } = await import('vitest');
   return {
     ...actual,
     default: actual.default,
-    toFile: vi.fn(actual.toFile),
-  };
-});
-
-vi.mock('@/services/media/cloudinary-uploader', async () => {
-  const { vi } = await import('vitest');
-  return {
-    uploadBase64Image: vi.fn(),
+    toFile: v.fn(actual.toFile),
   };
 });
 
@@ -54,18 +47,22 @@ describe('AI Visual Discipline & Anti-Slop (bun:test)', () => {
     },
   } as unknown as OpenAI;
 
-  const uploadBase64ImageSpy = vi.mocked(cloudinaryUploader.uploadBase64Image);
+  let uploadSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
+    process.env.CLOUDINARY_NAME = 'test-cloud';
+    process.env.CLOUDINARY_API_KEY = 'test-key';
+    process.env.CLOUDINARY_SECRET = 'test-secret';
     mockGenerate.mockReset();
     mockEdit.mockReset();
     mockCreate.mockReset();
-    vi.mocked(openaiModule.toFile).mockClear();
-    uploadBase64ImageSpy.mockReset();
+    (openaiModule.toFile as ReturnType<typeof vi.fn>).mockClear();
+    uploadSpy = vi.spyOn(cloudinary.uploader, 'upload');
     setOpenAIClientForTesting(mockClient);
   });
 
   afterEach(() => {
+    uploadSpy.mockRestore();
     resetOpenAIClient();
   });
 
@@ -179,11 +176,11 @@ describe('AI Visual Discipline & Anti-Slop (bun:test)', () => {
         data: [{ b64_json: 'test-poster-base64' }],
         usage: { input_tokens: 50, output_tokens: 500 },
       });
-      uploadBase64ImageSpy.mockResolvedValueOnce({
-        publicId: 'pinoka/posters/poster_01',
-        secureUrl: 'https://res.cloudinary.com/test/poster_01.png',
+      uploadSpy.mockResolvedValueOnce({
+        public_id: 'pinoka/posters/poster_01',
+        secure_url: 'https://res.cloudinary.com/test/poster_01.png',
         bytes: 20000,
-      });
+      } as never);
 
       await generateProductPoster('Promo Makanan Enak');
 
@@ -221,11 +218,11 @@ describe('AI Visual Discipline & Anti-Slop (bun:test)', () => {
         created: 1729420000,
         data: [{ b64_json: 'test-mockup-base64' }],
       });
-      uploadBase64ImageSpy.mockResolvedValueOnce({
-        publicId: 'pinoka/mockups/mockup_01',
-        secureUrl: 'https://res.cloudinary.com/test/mockup_01.png',
+      uploadSpy.mockResolvedValueOnce({
+        public_id: 'pinoka/mockups/mockup_01',
+        secure_url: 'https://res.cloudinary.com/test/mockup_01.png',
         bytes: 18000,
-      });
+      } as never);
 
       await generateProductMockup(inputBuffer, 'Standing pouch mockup', {
         presentationStyle: 'clean_studio',

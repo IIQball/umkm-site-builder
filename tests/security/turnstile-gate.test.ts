@@ -22,7 +22,16 @@ function setup() {
 function challengeCookie(response: Response) { return response.headers.get('set-cookie')!.split(';')[0]; }
 function id(cookie: string) { return cookie.split('=')[0].slice('__Host-pinoka-challenge-'.length); }
 function continuation(url: string, cookie: string) { return url + (url.includes('?') ? '&' : '?') + '__pinoka_continue=' + id(cookie); }
-afterEach(() => vi.unstubAllGlobals());
+const originalFetch = globalThis.fetch;
+const originalHTMLRewriter = (globalThis as Record<string, unknown>).HTMLRewriter;
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  if (originalHTMLRewriter === undefined) {
+    delete (globalThis as Record<string, unknown>).HTMLRewriter;
+  } else {
+    (globalThis as Record<string, unknown>).HTMLRewriter = originalHTMLRewriter;
+  }
+});
 describe('Turnstile page gate', () => {
   it('lets the configured HTTPS hostname rely on its Managed Challenge rule', async () => {
     const { next } = setup();
@@ -69,7 +78,7 @@ describe('Turnstile page gate', () => {
     const { request, next } = setup();
     const url = 'https://shop.example.com/deep?x=1';
     const first = await request(url); const c = challengeCookie(first);
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, hostname: 'shop.example.com', action: 'page_open', cdata: id(c) })));
+    globalThis.fetch = vi.fn(async () => Response.json({ success: true, hostname: 'shop.example.com', action: 'page_open', cdata: id(c) })) as unknown as typeof fetch;
     const verified = await request('https://shop.example.com/__pinoka/verify', { method: 'POST', headers: { origin: 'https://shop.example.com', cookie: c, 'content-type': 'application/json' }, body: JSON.stringify({ token: 'valid', id: id(c) }) });
     expect(verified.status).toBe(204);
     const proof = challengeCookie(verified);
@@ -87,10 +96,10 @@ describe('Turnstile page gate', () => {
     const urls = ['https://example.com/a?one=1', 'https://example.com/b', 'https://example.com/a?one=1'];
     const cs = await Promise.all(urls.map(async url => challengeCookie(await request(url))));
     const cookie = cs.join('; ');
-    vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+    globalThis.fetch = vi.fn(async (_url, init) => {
       const body = JSON.parse(init.body as string);
       return Response.json({ success: true, hostname: 'example.com', action: 'page_open', cdata: body.response });
-    }));
+    }) as unknown as typeof fetch;
     const proofs: string[] = [];
     for (const c of cs) {
       const response = await request('https://example.com/__pinoka/verify', { method: 'POST', headers: { origin: 'https://example.com', cookie, 'content-type': 'application/json' }, body: JSON.stringify({ token: id(c), id: id(c) }) });
@@ -106,11 +115,11 @@ describe('Turnstile page gate', () => {
     const { request, next } = setup();
     const url = 'https://example.com/deep?x=%2f&x=2&__pinoka_continue=original';
     const c = challengeCookie(await request(url));
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, hostname: 'example.com', action: 'page_open', cdata: id(c) })));
+    globalThis.fetch = vi.fn(async () => Response.json({ success: true, hostname: 'example.com', action: 'page_open', cdata: id(c) })) as unknown as typeof fetch;
     const verified = await request('https://example.com/__pinoka/verify', { method: 'POST', headers: { origin: 'https://example.com', cookie: c, 'content-type': 'application/json' }, body: JSON.stringify({ token: 'valid', id: id(c) }) });
     const proof = challengeCookie(verified);
     let inserted = '';
-    vi.stubGlobal('HTMLRewriter', class { on(_selector: string, handlers: { element(element: { append(html: string): void }): void }) { handlers.element({ append(html) { inserted = html; } }); return this; } transform(response: Response) { return response; } });
+    (globalThis as Record<string, unknown>).HTMLRewriter = class { on(_selector: string, handlers: { element(element: { append(html: string): void }): void }) { handlers.element({ append(html) { inserted = html; } }); return this; } transform(response: Response) { return response; } };
     next.mockImplementation(async () => new Response('<html><head></head></html>', { headers: { 'Content-Type': 'text/html' } }));
     await request(continuation(url, proof), { headers: { cookie: proof } });
     expect(next.mock.calls[0][0].url).toBe(url);
@@ -127,7 +136,7 @@ describe('Turnstile page gate', () => {
   ])('rejects mismatched Siteverify metadata', async metadata => {
     const { request, next } = setup();
     const c = challengeCookie(await request('https://example.com/'));
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, ...metadata, cdata: metadata.cdata === 'correct' ? id(c) : metadata.cdata })));
+    globalThis.fetch = vi.fn(async () => Response.json({ success: true, ...metadata, cdata: metadata.cdata === 'correct' ? id(c) : metadata.cdata })) as unknown as typeof fetch;
     const response = await request('https://example.com/__pinoka/verify', { method: 'POST', headers: { origin: 'https://example.com', cookie: c, 'content-type': 'application/json' }, body: JSON.stringify({ token: 'valid', id: id(c) }) });
     expect(response.status).toBe(403);
     expect(next).not.toHaveBeenCalled();
@@ -139,10 +148,10 @@ describe('Turnstile page gate', () => {
     await request(url, { headers: { cookie: pending } });
     expect(objects.size).toBe(0);
     const post = () => request('https://example.com/__pinoka/verify', { method: 'POST', headers: { origin: 'https://example.com', cookie: pending, 'content-type': 'application/json' }, body: JSON.stringify({ token: 'valid', id: id(pending) }) });
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: false })));
+    globalThis.fetch = vi.fn(async () => Response.json({ success: false })) as unknown as typeof fetch;
     expect((await post()).status).toBe(403);
     expect(objects.size).toBe(0);
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, hostname: 'example.com', action: 'page_open', cdata: id(pending) })));
+    globalThis.fetch = vi.fn(async () => Response.json({ success: true, hostname: 'example.com', action: 'page_open', cdata: id(pending) })) as unknown as typeof fetch;
     const verified = await post();
     expect(verified.status).toBe(204);
     expect(objects.size).toBe(1);
@@ -160,7 +169,7 @@ describe('Turnstile page gate', () => {
   });
   it('fails closed for invalid verification, cross-origin requests and missing settings', async () => {
     const { request, next } = setup(); const c = challengeCookie(await request('https://example.com/'));
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, hostname: 'wrong.example', action: 'page_open', cdata: id(c) })));
+    globalThis.fetch = vi.fn(async () => Response.json({ success: true, hostname: 'wrong.example', action: 'page_open', cdata: id(c) })) as unknown as typeof fetch;
     const post = (origin: string) => request('https://example.com/__pinoka/verify', { method: 'POST', headers: { origin, cookie: c, 'content-type': 'application/json' }, body: JSON.stringify({ token: 'x', id: id(c) }) });
     expect((await post('https://attacker.example')).status).toBe(403);
     expect((await post('https://example.com')).status).toBe(403);

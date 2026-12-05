@@ -7,6 +7,11 @@ the end of every session that changed anything — this is part of the definitio
 
 Keep it short and current. This is a checkpoint, not a changelog.
 
+- **Subdomain-Only Storefront Routing (Removed `/storefront/*` Path):**
+  - Removed redundant `src/pages/storefront/[subdomain].astro`, `src/pages/storefront/index.astro`, and legacy prototype components (`DynamicSection.svelte`, `Hero.svelte`, `Footer.svelte`, `PromoBanner.svelte`).
+  - Updated `src/middleware.ts` to attach `context.locals.subdomain` directly without rewriting to `/storefront/*`, and to return `404` for non-root page paths on tenant subdomains while preserving assets and `/api/*`.
+  - Consolidated root `/` SSR handling in `src/pages/index.astro` delegating to `src/components/landing/LandingHome.astro` (main domain) or `src/components/storefront/StorefrontHome.astro` (subdomain via `src/services/stores/storefront.service.ts` and `src/types/store/index.ts`), ensuring canonical URLs resolve directly to `https://[subdomain].[main-domain]/`.
+
 - **Xendit Invoice Idempotency & Merchant Credit Refresh:**
   - Invoice webhook status transition and fulfillment now run atomically; only one callback can claim a transaction's transition to `success`. AI credit balance and purchased totals use atomic upsert increments.
   - AI credit checkout returns to `/dashboard/ai` with invoice status polling; once paid fulfillment commits, the merchant credit header refetches the balance.

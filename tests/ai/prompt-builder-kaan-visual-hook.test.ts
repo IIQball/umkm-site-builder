@@ -2,22 +2,23 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { buildLogoPrompt } from '@/services/ai/prompt-builder.service';
 import { resetOpenAIClient } from '@/lib/openai';
 
-const { mockCreate, MockOpenAI } = vi.hoisted(() => {
+vi.mock('openai', () => {
   const mockCreate = vi.fn();
-
   const MockOpenAI = vi.fn(function () {
     return {
       chat: { completions: { create: mockCreate } },
     };
   });
-
-  return { mockCreate, MockOpenAI };
+  (MockOpenAI as unknown as { __mockCreate: typeof mockCreate }).__mockCreate = mockCreate;
+  return {
+    default: MockOpenAI,
+    OpenAI: MockOpenAI,
+  };
 });
 
-vi.mock('openai', () => ({
-  default: MockOpenAI,
-  OpenAI: MockOpenAI,
-}));
+import OpenAI from 'openai';
+
+const mockCreate = (OpenAI as unknown as { __mockCreate: ReturnType<typeof vi.fn> }).__mockCreate;
 
 describe('PromptBuilderService - Kaan Kiziltug Visual Hook & Wordmark (bun:test)', () => {
   beforeEach(() => {

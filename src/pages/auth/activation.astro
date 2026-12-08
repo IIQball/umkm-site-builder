@@ -42,9 +42,23 @@ if (!validToken) {
     return Astro.redirect("/auth/login?error=user_not_found");
   }
 
-  // Jika akun sudah aktif, link aktivasi otomatis tidak bisa digunakan lagi
-  if (targetUser.status === 'active') {
+  if (targetUser.status === 'suspended') {
+    return Astro.redirect("/auth/login?error=account_suspended");
+  }
+
+  const isPendingTenantEmailActivation =
+    targetUser.status === 'active' &&
+    targetUser.role === 'tenant' &&
+    !targetUser.emailVerified &&
+    Boolean(targetUser.registeredBy);
+
+  // Jika akun sudah aktif dan sudah terverifikasi, link aktivasi otomatis tidak bisa digunakan lagi
+  if (targetUser.status === 'active' && !isPendingTenantEmailActivation) {
     return Astro.redirect("/auth/login?error=already_activated");
+  }
+
+  if (!targetUser.email) {
+    return Astro.redirect("/auth/login?error=invitation_not_found");
   }
 
   // Periksa apakah undangan masih ada di tenantInvitations
@@ -52,8 +66,16 @@ if (!validToken) {
     where: eq(tenantInvitations.email, targetUser.email)
   });
 
+  const isValidInvitation =
+    invitation &&
+    targetUser.registeredBy &&
+    !invitation.acceptedAt &&
+    (targetUser.status === 'pending'
+      ? invitation.invitedBy === targetUser.registeredBy
+      : isPendingTenantEmailActivation);
+
   // Jika undangan sudah hilang (misal: otomatis terhapus karena > 7 hari tidak diperpanjang)
-  if (!invitation || !targetUser.registeredBy || invitation.invitedBy !== targetUser.registeredBy || invitation.acceptedAt || targetUser.status !== 'pending') {
+  if (!isValidInvitation) {
     return Astro.redirect("/auth/login?error=invitation_not_found");
   }
 

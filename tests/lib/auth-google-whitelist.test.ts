@@ -123,8 +123,12 @@ describe("Google OAuth Whitelist & Database Hooks", () => {
           ctx.path.includes("oauth");
 
         if (isOAuthFlow) {
+          if (!user.email) {
+            throw new Error("UNAUTHORIZED_EMAIL");
+          }
+          const email = user.email;
           const existingUser = await db.query.users.findFirst({
-            where: (u, { eq }) => eq(u.email, user.email),
+            where: (u, { eq }) => eq(u.email, email),
           });
 
           if (!existingUser) {
@@ -179,6 +183,7 @@ describe("Google OAuth Whitelist & Database Hooks", () => {
         id: "usr_registered_123",
         name: "Pre-registered Tenant",
         email: "tenant@umkm.local",
+        phone: null,
         emailVerified: false,
         role: "tenant",
         status: "active",

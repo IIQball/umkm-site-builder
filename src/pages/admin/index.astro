@@ -5,8 +5,8 @@ import Button from '@/components/ui/Button.svelte';
 import AdminOverviewDashboard from '@/components/admin/dashboard/AdminOverviewDashboard.svelte';
 import { getDesignerWalletSummary } from '@/services';
 import { db } from '@/lib/db/client';
-import { users, stores, transactions, templates, tenantInvitations } from '@/db/schema';
-import { eq, and, or, isNull, desc, notExists, ne } from 'drizzle-orm';
+import { users, stores, transactions, templates } from '@/db/schema';
+import { eq, and, or, isNull, desc, ne } from 'drizzle-orm';
 import { getPaginationParams, paginate } from '@/lib/pagination/server';
 import type { PaginatedResult } from '@/types/common';
 
@@ -28,7 +28,9 @@ let availableBalance = 0;
 let tenantRows: Array<{
   id: string;
   name: string | null;
-  email: string;
+  email: string | null;
+  phone?: string | null;
+  emailVerified?: boolean;
   createdAt: string;
   storeId?: string | null;
   storeName?: string | null;
@@ -57,22 +59,11 @@ try {
   const wallet = await getDesignerWalletSummary(user.id);
   availableBalance = wallet.availableBalance;
 
-  const unacceptedInvitationSubquery = db
-    .select({ id: tenantInvitations.id })
-    .from(tenantInvitations)
-    .where(
-      and(
-        eq(tenantInvitations.email, users.email),
-        isNull(tenantInvitations.acceptedAt),
-      ),
-    );
-
   const tenantsWhereCondition = and(
     eq(users.registeredBy, user.id),
     eq(users.role, 'tenant'),
     ne(users.status, 'pending'),
     isNull(users.deletedAt),
-    notExists(unacceptedInvitationSubquery),
   );
 
   const tenantsQueryBuilder = db
@@ -80,6 +71,8 @@ try {
       id: users.id,
       name: users.name,
       email: users.email,
+      phone: users.phone,
+      emailVerified: users.emailVerified,
       createdAt: users.createdAt,
       storeId: stores.id,
       storeName: stores.name,
@@ -101,7 +94,9 @@ try {
   tenantRows = (merchantPagination.data || []).map((t: any) => ({
     id: t.id,
     name: t.name,
-    email: t.email,
+    email: t.email ?? null,
+    phone: t.phone ?? null,
+    emailVerified: Boolean(t.emailVerified),
     createdAt: t.createdAt ? t.createdAt.toISOString() : new Date().toISOString(),
     storeId: t.storeId,
     storeName: t.storeName,

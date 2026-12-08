@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { phoneField } from '@/lib/validators/phone';
 
 export const reviewTemplateSchema = z
   .object({
@@ -75,10 +76,44 @@ export const adminStatusUpdateSchema = z.object({
 
 export type AdminStatusUpdateInput = z.infer<typeof adminStatusUpdateSchema>;
 
-export const manualUserRegistrationSchema = z.object({
-  role: z.enum(['tenant', 'designer', 'admin'], { error: issue => issue.input === undefined ? 'Peran wajib dipilih' : undefined }),
-  name: z.string().min(3, 'Nama minimal 3 karakter'),
-  email: z.string().email('Format email tidak valid')
+export const manualTenantRegistrationSchema = z.object({
+  role: z.literal('tenant'),
+  name: z
+    .string({ required_error: 'Nama lengkap wajib diisi' })
+    .trim()
+    .min(3, 'Nama minimal 3 karakter')
+    .max(100, 'Nama maksimal 100 karakter'),
+  phone: phoneField,
 });
 
+export const manualStaffRegistrationSchema = z.object({
+  role: z.enum(['designer', 'admin']),
+  name: z
+    .string({ required_error: 'Nama lengkap wajib diisi' })
+    .trim()
+    .min(3, 'Nama minimal 3 karakter')
+    .max(100, 'Nama maksimal 100 karakter'),
+  email: z
+    .string({ required_error: 'Alamat email wajib diisi' })
+    .trim()
+    .toLowerCase()
+    .email('Format email tidak valid'),
+});
+
+export const manualUserRegistrationSchema = z.discriminatedUnion('role', [
+  manualTenantRegistrationSchema,
+  manualStaffRegistrationSchema,
+]);
+
 export type ManualUserRegistrationInput = z.infer<typeof manualUserRegistrationSchema>;
+
+export const grantTenantEmailSchema = z.object({
+  email: z
+    .string({ required_error: 'Alamat email wajib diisi' })
+    .trim()
+    .toLowerCase()
+    .min(1, 'Alamat email wajib diisi')
+    .email('Format email tidak valid'),
+});
+
+export type GrantTenantEmailInput = z.infer<typeof grantTenantEmailSchema>;

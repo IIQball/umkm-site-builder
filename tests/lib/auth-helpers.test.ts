@@ -65,7 +65,7 @@ async function testGetAuthenticatedUser(request: Request): Promise<Authenticated
       return {
         id: user.id,
         name: user.name,
-        email: user.email,
+        email: user.email || '',
         role: user.role as AuthenticatedUser['role'],
         status: user.status as AuthenticatedUser['status'],
       };
@@ -82,7 +82,7 @@ async function testGetAuthenticatedUser(request: Request): Promise<Authenticated
       return {
         id: user.id,
         name: user.name,
-        email: user.email,
+        email: user.email || '',
         role: user.role as AuthenticatedUser['role'],
         status: user.status as AuthenticatedUser['status'],
       };
@@ -195,6 +195,7 @@ describe('Auth Helper Functions', () => {
         id: 'usr_123',
         name: 'Test User',
         email: 'user@test.com',
+        phone: null,
         emailVerified: true,
         image: null,
         role: 'designer',
@@ -236,6 +237,7 @@ describe('Auth Helper Functions', () => {
         id: 'usr_dev_456',
         name: 'Dev User',
         email: 'dev@test.com',
+        phone: null,
         emailVerified: true,
         image: null,
         role: 'admin',

@@ -1,5 +1,5 @@
 import { db } from '@/lib/db/client';
-import { transactions, templates, userTemplates, notifications } from '@/db/schema';
+import { transactions, templates, userTemplates, notifications, users } from '@/db/schema';
 import { eq, and, desc, inArray, lte } from 'drizzle-orm';
 import { xenditClient } from '@/lib/finance/xendit';
 import { logActivity } from '@/services/audit.service';
@@ -209,4 +209,28 @@ export async function expireStalePendingTransactions(maxHours: number = 24): Pro
     expiredIds: ids,
     cutoffDate: cutoff.toISOString(),
   };
+}
+
+/**
+ * Resolve a valid Xendit payer email, falling back to the assisting admin email
+ * or platform default when a phone-registered tenant has no email yet.
+ */
+export async function resolvePayerEmail(
+  userEmail: string | null | undefined,
+  assistedBy?: string | null
+): Promise<string> {
+  if (userEmail && userEmail.trim()) {
+    return userEmail;
+  }
+  if (assistedBy) {
+    const [assistant] = await db
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.id, assistedBy))
+      .limit(1);
+    if (assistant?.email) {
+      return assistant.email;
+    }
+  }
+  return 'noreply@pinoka.id';
 }

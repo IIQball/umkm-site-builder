@@ -1,27 +1,12 @@
 import { betterAuth } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
-import {
-  db,
-  users,
-  sessions,
-  accounts,
-  verifications,
-  designers,
-  wallets,
-  notifications,
-} from '@/db';
+import { db, users, sessions, accounts, verifications, designers, wallets, notifications } from '@/db';
 import { eq } from 'drizzle-orm';
 import { sendEmail, getEmailLogoUrl } from '@/lib/utils/email';
 import { readRuntimeEnv } from '@/lib/config/env-validator';
-import {
-  buildResetOrActivationEmail,
-  buildVerificationOtpEmail,
-} from '@/lib/auth/email-templates';
-import {
-  resolveAuthBaseAndOrigins,
-  resolveResetCallbackUrl,
-} from '@/lib/auth/url-helpers';
+import { buildResetOrActivationEmail, buildVerificationOtpEmail } from '@/lib/auth/email-templates';
+import { resolveAuthBaseAndOrigins, resolveResetCallbackUrl } from '@/lib/auth/url-helpers';
 import type { AuthenticatedUser } from '@/types';
 
 export type { AuthenticatedUser };
@@ -54,7 +39,7 @@ function createAuth(secret: string) {
       const dbUser = await db.query.users.findFirst({
         where: eq(users.id, user.id),
       });
-      const isActivation = (dbUser?.status || 'active') === 'pending';
+      const isActivation = isActivationPendingUser(dbUser);
       const finalUrl = resolveResetCallbackUrl(url, isActivation);
       const userRole = (user as unknown as { role?: string }).role || 'tenant';
       const { subject, html } = buildResetOrActivationEmail({
@@ -133,8 +118,11 @@ function createAuth(secret: string) {
             ctx.path.includes('oauth');
 
           if (isOAuthFlow) {
+            if (!user.email) {
+              throw new APIError('UNAUTHORIZED', { message: 'UNAUTHORIZED_EMAIL' });
+            }
             const existingUser = await db.query.users.findFirst({
-              where: (u) => eq(u.email, user.email),
+              where: (u) => eq(u.email, user.email!),
             });
             if (!existingUser) {
               throw new APIError('UNAUTHORIZED', { message: 'UNAUTHORIZED_EMAIL' });
@@ -190,7 +178,7 @@ function createAuth(secret: string) {
           if (user?.status === 'suspended') {
             throw new APIError('UNAUTHORIZED', { message: 'ACCOUNT_SUSPENDED' });
           }
-          if (user?.status === 'pending') {
+          if (isActivationPendingUser(user)) {
             throw new APIError('UNAUTHORIZED', { message: 'ACCOUNT_PENDING_ACTIVATION' });
           }
           return { data: session };
@@ -250,14 +238,14 @@ async function findAuthenticatedUserById(userId: string): Promise<AuthenticatedU
   return {
     id: user.id,
     name: user.name,
-    email: user.email,
+    email: user.email || '',
     role: user.role as AuthenticatedUser['role'],
     status: user.status as AuthenticatedUser['status'],
     createdAt: user.createdAt,
   };
 }
 
-import { isDevHeaderOverrideAllowed as checkDevHeaderOverride } from '@/lib/auth/guards';
+import { isActivationPendingUser, isDevHeaderOverrideAllowed as checkDevHeaderOverride } from '@/lib/auth/guards';
 
 function isDevHeaderOverrideAllowed(): boolean {
   return checkDevHeaderOverride({

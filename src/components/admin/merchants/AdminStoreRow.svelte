@@ -11,6 +11,10 @@
   export let formatDate: (d: Date | string) => string;
   export let onSuspend: ((store: AssistedStoreItem) => void) | undefined = undefined;
   export let onUnsuspend: ((store: AssistedStoreItem) => void) | undefined = undefined;
+  export let onGrantLogin: ((store: AssistedStoreItem) => void) | undefined = undefined;
+
+  $: canGrantOrVerifyEmail = Boolean(!store.tenantEmail || !store.tenantEmailVerified);
+  $: grantLoginLabel = store.tenantEmail ? 'Kirim Ulang Akses' : 'Beri Akses Login';
 
   const isStoreActive = (status: string | null | undefined) =>
     status === 'published' || status === 'active';
@@ -53,14 +57,23 @@
             </span>
           </button>
         </div>
-        <div class="flex items-center gap-1.5 mt-0.5">
+        <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
           <span class="text-2xs text-secondary font-medium truncate max-w-[120px] font-sans">
             {store.tenantName || store.owner?.name || 'Tanpa Nama'}
           </span>
           <span class="text-xs text-muted">•</span>
           <span class="text-2xs text-muted font-mono truncate max-w-[140px]">
-            {store.tenantEmail || store.owner?.email || '-'}
+            {store.tenantEmail || store.tenantPhone || store.owner?.email || store.owner?.phone || '-'}
           </span>
+          {#if !store.tenantEmail}
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-nested border border-light text-secondary">
+              Tanpa Email
+            </span>
+          {:else if !store.tenantEmailVerified}
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-warning/10 border border-warning/20 text-warning">
+              Menunggu Verifikasi
+            </span>
+          {/if}
         </div>
       </div>
     </div>
@@ -100,6 +113,18 @@
   <!-- Actions -->
   <td class="px-6 py-4 text-right whitespace-nowrap">
     <div class="flex items-center justify-end gap-2">
+      {#if canGrantOrVerifyEmail && onGrantLogin}
+        <Button
+          on:click={() => onGrantLogin?.(store)}
+          variant="secondary"
+          size="sm"
+          className="rounded-xl font-bold text-xs"
+          title={store.tenantEmail ? 'Ubah Email atau Kirim Ulang Verifikasi Login' : 'Tambahkan Email & Kirim Verifikasi Login'}
+        >
+          <span class="material-symbols-outlined text-xs">mark_email_unread</span>
+          <span>{grantLoginLabel}</span>
+        </Button>
+      {/if}
       {#if !store.id}
         <!-- Belum Setup: Primary Setup Toko, Secondary Beli Template -->
         <Button

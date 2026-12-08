@@ -1,8 +1,15 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Card, Table, Pagination } from "@/components/ui";
+  import { Card, Table, Pagination, Button } from "@/components/ui";
   import AdminStoreRow from "./merchants/AdminStoreRow.svelte";
   import AdminStoreSuspendModal from "./merchants/AdminStoreSuspendModal.svelte";
+  import AdminMerchantEmailModal from "./merchants/AdminMerchantEmailModal.svelte";
+  import AdminUserAddModal from "@/components/superadmin/user-management/AdminUserAddModal.svelte";
+  import {
+    computeAssistedStoreCounts,
+    filterAssistedStores,
+    type AssistedStoreFilter,
+  } from "./merchants/assistedStores.helpers";
   import { addToast } from "@/lib/toast";
   import { formatDate } from "@/lib/utils/format";
   import { getMainDomain } from "@/lib/domain";
@@ -11,14 +18,19 @@
 
   export let stores: AssistedStoreItem[] = [];
   export let pagination: PaginatedResult<any> | undefined = undefined;
+  export let currentUser: { id?: string; role?: string } | null = null;
 
   let searchQuery = "";
-  let activeFilter: "all" | "published" | "draft" | "suspended" | "nostore" = "all";
+  let activeFilter: AssistedStoreFilter = "all";
   let copiedId: string | null = null;
   let currentPage = 1;
   let suspendModalOpen = false;
   let isUnsuspendModal = false;
   let selectedStoreForSuspend: AssistedStoreItem | null = null;
+  let addMerchantModalOpen = false;
+  let grantLoginModalOpen = false;
+  let selectedStoreForLogin: AssistedStoreItem | null = null;
+
   $: if (pagination?.currentPage) currentPage = pagination.currentPage;
   const pageSize = 10;
   let mainDomain = "localhost:4321";
@@ -47,46 +59,8 @@
     }
   };
 
-  const isStoreActive = (status: string | null | undefined) =>
-    status === "published" || status === "active";
-
-  $: counts = {
-    total: stores.length,
-    published: stores.filter((s) => isStoreActive(s.status)).length,
-    draft: stores.filter((s) => s.id && !isStoreActive(s.status) && s.status !== "suspended").length,
-    suspended: stores.filter((s) => s.status === "suspended").length,
-    noStore: stores.filter((s) => !s.id).length,
-  };
-
-  $: filteredStores = stores.filter((s) => {
-    const matchesFilter =
-      activeFilter === "all"
-        ? true
-        : activeFilter === "published"
-          ? isStoreActive(s.status)
-          : activeFilter === "draft"
-            ? s.id && !isStoreActive(s.status) && s.status !== "suspended"
-            : activeFilter === "suspended"
-              ? s.status === "suspended"
-              : !s.id;
-
-    const q = searchQuery.toLowerCase().trim();
-    const ownerName = (s.tenantName || s.owner?.name || "").toLowerCase();
-    const ownerEmail = (s.tenantEmail || s.owner?.email || "").toLowerCase();
-    const storeName = (s.name || "").toLowerCase();
-    const subdomain = (s.subdomain || "").toLowerCase();
-    const userId = (s.userId || "").toLowerCase();
-
-    const matchesSearch =
-      !q ||
-      storeName.includes(q) ||
-      subdomain.includes(q) ||
-      ownerName.includes(q) ||
-      ownerEmail.includes(q) ||
-      userId.includes(q);
-
-    return matchesFilter && matchesSearch;
-  });
+  $: counts = computeAssistedStoreCounts(stores);
+  $: filteredStores = filterAssistedStores(stores, activeFilter, searchQuery);
 
   $: {
     searchQuery;
@@ -101,13 +75,13 @@
         currentPage * pageSize,
       );
 
-  $: tableHeaders = [
+  const tableHeaders = [
     { label: '#', align: 'center' as const, width: '40px' },
     { label: "Merchant & Toko", align: "left" as const },
     { label: "Subdomain Toko", align: "left" as const, width: "w-56" },
     { label: "Status Toko", align: "left" as const, width: "w-36" },
     { label: "Terdaftar Pada", align: "left" as const, width: "w-36" },
-    { label: "Aksi", align: "right" as const, width: "w-64" },
+    { label: "Aksi", align: "right" as const, width: "w-72" },
   ];
 
   function handleSuspendClick(store: AssistedStoreItem) {
@@ -121,6 +95,11 @@
     isUnsuspendModal = true;
     suspendModalOpen = true;
   }
+
+  function handleGrantLoginClick(store: AssistedStoreItem) {
+    selectedStoreForLogin = store;
+    grantLoginModalOpen = true;
+  }
 </script>
 
 <Card
@@ -129,7 +108,6 @@
   radius="2xl"
   className="shadow-xs overflow-hidden"
 >
-  <!-- Table Header & Controls -->
   <div
     class="p-5 sm:p-6 border-b border-light flex flex-col lg:flex-row lg:items-center justify-between gap-4"
   >
@@ -140,20 +118,27 @@
         <span class="material-symbols-outlined text-lg">storefront</span>
       </div>
       <div>
-        <h3
-          class="text-heading-md text-main font-bold font-heading leading-tight"
-        >
+        <h3 class="text-heading-md text-main font-bold font-heading leading-tight">
           Daftar Toko & Merchant Binaan
         </h3>
         <p class="text-body-sm text-secondary mt-0.5 font-sans">
-          Daftar seluruh UMKM yang didampingi, status publikasi toko, dan tautan
-          akses
+          Daftar seluruh UMKM yang didampingi, status publikasi toko, dan akses login pemilik
         </p>
       </div>
     </div>
 
-    <!-- Actions & Filter Pills -->
     <div class="flex flex-wrap items-center gap-2.5">
+      <Button
+        id="btn-register-merchant"
+        variant="primary"
+        size="sm"
+        className="rounded-xl font-bold text-xs shadow-2xs"
+        on:click={() => (addMerchantModalOpen = true)}
+      >
+        <span class="material-symbols-outlined text-sm mr-1">person_add</span>
+        <span>Daftarkan Merchant</span>
+      </Button>
+
       <div class="relative">
         <span
           class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm pointer-events-none"
@@ -162,12 +147,11 @@
         <input
           type="text"
           bind:value={searchQuery}
-          placeholder="Cari toko / merchant / ID..."
+          placeholder="Cari toko / nama / no. HP..."
           class="bg-nested/80 border border-light rounded-full pl-8 pr-3 py-1.5 text-xs text-main placeholder:text-muted focus:outline-none focus:border-primary focus:bg-card transition-all w-44 sm:w-52"
         />
       </div>
 
-      <!-- Segmented Status Filter -->
       <div
         class="flex items-center gap-1 bg-nested/80 border border-light rounded-full p-1 overflow-x-auto"
       >
@@ -231,7 +215,6 @@
     </div>
   </div>
 
-  <!-- Content -->
   {#if filteredStores.length === 0}
     <div class="py-16 px-8 flex flex-col items-center text-center">
       <div
@@ -251,7 +234,7 @@
       </p>
     </div>
   {:else}
-    <Table headers={tableHeaders} minWidth="min-w-[760px]">
+    <Table headers={tableHeaders} minWidth="min-w-[820px]">
       {#each paginatedStores as store, idx (store.userId)}
         <AdminStoreRow
           rowNumber={(activePage - 1) * activePageSize + idx + 1}
@@ -262,6 +245,7 @@
           onCopyId={copyToClipboard}
           onSuspend={handleSuspendClick}
           onUnsuspend={handleUnsuspendClick}
+          onGrantLogin={handleGrantLoginClick}
         />
       {/each}
     </Table>
@@ -280,4 +264,29 @@
   bind:open={suspendModalOpen}
   isUnsuspend={isUnsuspendModal}
   store={selectedStoreForSuspend}
+/>
+
+<AdminUserAddModal
+  isOpen={addMerchantModalOpen}
+  {currentUser}
+  forceRole="tenant"
+  on:close={() => (addMerchantModalOpen = false)}
+  on:success={() => {
+    addMerchantModalOpen = false;
+    window.location.reload();
+  }}
+/>
+
+<AdminMerchantEmailModal
+  open={grantLoginModalOpen}
+  store={selectedStoreForLogin}
+  on:close={() => {
+    grantLoginModalOpen = false;
+    selectedStoreForLogin = null;
+  }}
+  on:success={() => {
+    grantLoginModalOpen = false;
+    selectedStoreForLogin = null;
+    window.location.reload();
+  }}
 />

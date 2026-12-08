@@ -46,6 +46,15 @@ export function canManageStore(
   return false;
 }
 
+export function isActivationPendingUser(user: {
+  status?: string | null;
+  registeredBy?: string | null;
+  emailVerified?: boolean | null;
+} | null | undefined): boolean {
+  if (!user) return false;
+  return user.status === 'pending' || Boolean(user.registeredBy && !user.emailVerified);
+}
+
 export function getRedirectUrlForRole(role?: string | null): string {
   if (role === 'designer') return '/designer/wallet';
   return '/dashboard';

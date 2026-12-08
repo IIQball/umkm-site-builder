@@ -3,7 +3,7 @@ import { db, users, sessions, tenantInvitations, activityLogs, adminWhitelist, d
 import { getAuthenticatedUser, isAuthorizedAdmin, auth } from '@/lib/auth';
 import { manualUserRegistrationSchema } from '@/schemas/admin';
 import { handleApiRoute, jsonSuccess, validate, AppError } from '@/lib/utils';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
 export const POST: APIRoute = async (context): Promise<Response> => {
   return handleApiRoute(async () => {
@@ -22,7 +22,55 @@ export const POST: APIRoute = async (context): Promise<Response> => {
       throw new AppError(`Sebagai Admin, Anda hanya diizinkan untuk mendaftarkan merchant (tenant). Hanya Superadmin yang dapat mendaftarkan role ${validated.role}.`, 403);
     }
 
-    // Check if email already exists
+    // Tenant registration by Admin/Superadmin: immediately active via phone number (no email/password verification required)
+    if (validated.role === 'tenant') {
+      const existingPhone = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.phone, validated.phone), isNull(users.deletedAt)))
+        .limit(1);
+
+      if (existingPhone.length > 0) {
+        throw new AppError('Nomor HP sudah terdaftar di sistem', 400);
+      }
+
+      const newUserId = crypto.randomUUID();
+      await db.insert(users).values({
+        id: newUserId,
+        name: validated.name,
+        phone: validated.phone,
+        email: null,
+        emailVerified: false,
+        role: 'tenant',
+        status: 'active',
+        registeredBy: user.id,
+      });
+
+      await db.insert(activityLogs).values({
+        id: crypto.randomUUID(),
+        userId: user.id,
+        action: 'Register Merchant',
+        details: {
+          phone: validated.phone,
+          name: validated.name,
+          targetRole: 'tenant',
+          registrationMode: 'phone_direct_active',
+        },
+      });
+
+      return jsonSuccess(
+        {
+          id: newUserId,
+          name: validated.name,
+          phone: validated.phone,
+          status: 'active',
+        },
+        200,
+        'Akun merchant berhasil didaftarkan dan langsung aktif'
+      );
+    }
+
+    // Check if email already exists (Admin / Designer invitation flow)
     const existing = await db.select().from(users).where(eq(users.email, validated.email)).limit(1);
     if (existing.length > 0) {
       throw new AppError('Email is already registered in the system', 400);

@@ -15,7 +15,7 @@
     { label: '#', align: 'center' as const, width: 'w-12' },
     { label: 'Pengguna' },
     { label: 'Peran', width: 'w-32' },
-    { label: 'Email', width: 'w-48' },
+    { label: 'Kontak', width: 'w-48' },
     { label: 'Tanggal Daftar', width: 'w-40' },
     { label: 'Status', align: 'center' as const, width: 'w-32' },
     { label: 'Aksi', align: 'right' as const, width: 'w-56' }
@@ -62,9 +62,18 @@
           </span>
         </td>
 
-        <!-- Email -->
+        <!-- Kontak -->
         <td class="px-4 py-4">
-          <span class="font-sans text-xs text-secondary truncate block max-w-xs">{item.email}</span>
+          <div class="space-y-0.5 max-w-xs">
+            <span class="font-sans text-xs text-secondary truncate block">
+              {item.email || item.phone || 'Belum ada email'}
+            </span>
+            {#if !item.email && item.phone}
+              <span class="text-[10px] text-muted font-sans block">Tanpa email (daftar HP)</span>
+            {:else if item.email && item.emailVerified === false}
+              <span class="text-[10px] text-warning font-sans block">Menunggu verifikasi email</span>
+            {/if}
+          </div>
         </td>
 
         <!-- Created Date -->

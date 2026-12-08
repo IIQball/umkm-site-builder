@@ -5,8 +5,10 @@
 export interface AdminUserItem {
   id: string;
   name: string;
-  email: string;
-  role: 'tenant' | 'designer';
+  email: string | null;
+  phone?: string | null;
+  emailVerified?: boolean;
+  role: 'tenant' | 'designer' | 'admin';
   status: 'active' | 'suspended' | 'pending';
   suspendReason: string | null;
   createdAt: string;
@@ -37,12 +39,16 @@ export interface AssistedStoreItem {
   createdAt: string;
   tenantName?: string | null;
   tenantEmail?: string | null;
+  tenantPhone?: string | null;
+  tenantEmailVerified?: boolean;
   totalWaClicks?: number;
   totalViews?: number;
   owner?: {
     id: string;
     name: string | null;
-    email: string;
+    email: string | null;
+    phone?: string | null;
+    emailVerified?: boolean;
   } | null;
   category?: {
     id: string;

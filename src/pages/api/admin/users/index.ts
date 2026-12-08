@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
-import { db, users, tenantInvitations, stores } from '@/db/index';
+import { db, users, stores } from '@/db/index';
 import { getAuthenticatedUser, isAuthorizedAdmin } from '@/lib/auth';
 import { handleApiRoute, jsonSuccess, AppError } from '@/lib/utils';
-import { desc, inArray, and, eq, ne, isNull, notExists, sql } from 'drizzle-orm';
+import { desc, inArray, and, eq, ne, isNull, sql } from 'drizzle-orm';
 
 export const GET: APIRoute = async (context): Promise<Response> => {
   return handleApiRoute(async () => {
@@ -11,16 +11,6 @@ export const GET: APIRoute = async (context): Promise<Response> => {
     if (!user || !isAuthorizedAdmin(user)) {
       throw new AppError('Admin access required', 403);
     }
-
-    const unacceptedInvitationSubquery = db
-      .select({ id: tenantInvitations.id })
-      .from(tenantInvitations)
-      .where(
-        and(
-          eq(tenantInvitations.email, users.email),
-          isNull(tenantInvitations.acceptedAt),
-        ),
-      );
 
     const storeExistsSubquery = db
       .select({ 1: sql`1` })
@@ -31,6 +21,8 @@ export const GET: APIRoute = async (context): Promise<Response> => {
       id: users.id,
       name: users.name,
       email: users.email,
+      phone: users.phone,
+      emailVerified: users.emailVerified,
       role: users.role,
       status: users.status,
       suspendReason: users.suspendReason,
@@ -46,7 +38,6 @@ export const GET: APIRoute = async (context): Promise<Response> => {
         inArray(users.role, ['tenant', 'designer', 'admin']),
         ne(users.status, 'pending'),
         isNull(users.deletedAt),
-        notExists(unacceptedInvitationSubquery),
       ));
     } else {
       // Admin can only see tenants that they registered (excluding pending and deleted)
@@ -55,7 +46,6 @@ export const GET: APIRoute = async (context): Promise<Response> => {
         eq(users.registeredBy, user.id),
         ne(users.status, 'pending'),
         isNull(users.deletedAt),
-        notExists(unacceptedInvitationSubquery),
       ));
     }
 

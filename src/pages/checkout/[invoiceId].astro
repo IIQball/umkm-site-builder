@@ -76,7 +76,7 @@ try {
           columns: { name: true, email: true },
         });
         if (tenantUser) {
-          assistedMerchantName = tenantUser.name || tenantUser.email;
+          assistedMerchantName = tenantUser.name || tenantUser.email || 'Merchant';
         }
 
         const tenantStore = await db.query.stores.findFirst({

@@ -9,6 +9,7 @@ vi.mock('@/lib/db/client', () => {
     },
     insert: vi.fn(),
     update: vi.fn(),
+    delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) })),
   };
   return { db: mockDb, getDb: () => mockDb };
 });
@@ -16,9 +17,9 @@ vi.mock('@/db/index', async () => {
   const { db } = await import('@/lib/db/client');
   return {
     db,
-    users: { id: 'id', status: 'status' },
-    sessions: {},
-    tenantInvitations: { email: 'email', expiresAt: 'expires' },
+    users: { id: 'id', status: 'status', emailVerified: 'email_verified' },
+    sessions: { userId: 'user_id' },
+    tenantInvitations: { id: 'id', email: 'email', expiresAt: 'expires' },
     verifications: { identifier: 'identifier', expiresAt: 'expires' },
   };
 });
@@ -61,5 +62,34 @@ describe('password reset identity', () => {
     const response = await POST({ request } as Parameters<typeof POST>[0]);
     expect(response.status).toBe(400);
     expect(mockReset).not.toHaveBeenCalled();
+  });
+  it('verifies email for an active phone-registered tenant with a valid invitation', async () => {
+    mockUser.mockResolvedValue({
+      id: 'token-owner',
+      email: 'keluarga@example.test',
+      role: 'tenant',
+      status: 'active',
+      emailVerified: false,
+      registeredBy: 'admin-1',
+    });
+    mockInvitation.mockResolvedValue({
+      id: 'inv-1',
+      email: 'keluarga@example.test',
+      invitedBy: 'admin-1',
+      acceptedAt: null,
+    });
+    const whereMock = vi.fn(() => ({ returning: vi.fn().mockResolvedValue([{ id: 'token-owner' }]) }));
+    const setMock = vi.fn(() => ({ where: whereMock }));
+    (db.update as ReturnType<typeof vi.fn>).mockReturnValue({ set: setMock });
+
+    const request = new Request('https://example.test/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'token', password: 'password123' }),
+    });
+    const response = await POST({ request } as Parameters<typeof POST>[0]);
+    expect(response.status).toBe(200);
+    expect(mockReset).toHaveBeenCalled();
+    expect(setMock).toHaveBeenCalledWith(expect.objectContaining({ status: 'active', emailVerified: true }));
   });
 });

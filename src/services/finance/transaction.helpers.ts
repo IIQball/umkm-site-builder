@@ -18,6 +18,7 @@ export {
   invoiceUrlCache,
   fetchInvoiceUrl,
   expireStalePendingTransactions,
+  resolvePayerEmail,
 } from './transactionOrders.helpers';
 
 export function mapTransactionToRecord(tx: typeof transactions.$inferSelect): TransactionRecord {

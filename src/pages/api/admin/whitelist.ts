@@ -28,6 +28,7 @@ export const GET: APIRoute = async (context): Promise<Response> => {
     const whitelistedEmails = new Set(existingWhitelist.map(w => w.email.toLowerCase()));
 
     for (const admin of admins) {
+      if (!admin.email) continue;
       if (!whitelistedEmails.has(admin.email.toLowerCase())) {
         try {
           await db.insert(adminWhitelist).values({
@@ -154,7 +155,9 @@ export const DELETE: APIRoute = async (context): Promise<Response> => {
     }
 
     await db.delete(users).where(eq(users.id, id));
-    await db.delete(adminWhitelist).where(eq(adminWhitelist.email, targetUser[0].email));
+    if (targetUser[0].email) {
+      await db.delete(adminWhitelist).where(eq(adminWhitelist.email, targetUser[0].email));
+    }
 
     await db.insert(activityLogs).values({
       id: crypto.randomUUID(),

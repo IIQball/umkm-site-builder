@@ -4,12 +4,24 @@
     "allowArbitraryExtensions": true,
     "jsxImportSource": "svelte",
     "paths": {
-      "@/*": ["./src/*"],
-      "@components/*": ["./src/components/*"],
-      "@lib/*": ["./src/lib/*"],
-      "@services/*": ["./src/services/*"],
-      "@types/*": ["./src/types/*"],
-      "@db/*": ["./src/db/*"]
+      "@/*": [
+        "./src/*"
+      ],
+      "@components/*": [
+        "./src/components/*"
+      ],
+      "@lib/*": [
+        "./src/lib/*"
+      ],
+      "@services/*": [
+        "./src/services/*"
+      ],
+      "@types/*": [
+        "./src/types/*"
+      ],
+      "@db/*": [
+        "./src/db/*"
+      ]
     },
     "strictNullChecks": true,
     "strictFunctionTypes": true,
@@ -25,6 +37,14 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": [".astro/types.d.ts", "src/**/*", "tests/**/*"],
-  "exclude": ["dist", "node_modules", ".astro"]
+  "include": [
+    ".astro/types.d.ts",
+    "src/**/*",
+    "tests/**/*"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules",
+    ".astro"
+  ]
 }

@@ -22,6 +22,7 @@ import {
   grantFreeTemplate,
   getTransactionByExternalId,
   expireStalePendingTransactions,
+  resolvePayerEmail,
 } from './transaction.helpers';
 import { getAdminServiceFee } from './commission.service';
 
@@ -65,10 +66,11 @@ export class TransactionService {
         ? `${baseUrl}/dashboard/ai?creditPurchase=${encodeURIComponent(invoiceNum)}`
         : `${baseUrl}/checkout/${invoiceNum}?status=failed`;
 
+      const payerEmail = await resolvePayerEmail(user[0].email, input.assistedBy);
       const xenditInvoice = await xenditClient.createInvoice({
         invoiceNum,
         amount: totalAmount,
-        payerEmail: user[0].email,
+        payerEmail,
         description: input.type === 'ai_credit_purchase'
           ? 'Pembelian Paket Kredit AI Toko'
           : (input.type === 'store_quota_purchase' ? 'Pembelian Paket Kuota Toko' : 'Payment for Template Purchase'),
@@ -175,10 +177,11 @@ export class TransactionService {
       const adminFee = assistedBy ? await getAdminServiceFee() : 0;
       const totalAmount = template.price + adminFee;
 
+      const payerEmail = await resolvePayerEmail(user[0].email, assistedBy);
       const xenditInvoice = await xenditClient.createInvoice({
         invoiceNum,
         amount: totalAmount,
-        payerEmail: user[0].email,
+        payerEmail,
         description: `Pembelian Template: ${template.name}`,
         expiryDate: new Date(Date.now() + 24 * 60 * 60 * 1000),
         successRedirectUrl: `${baseUrl}/checkout/${invoiceNum}?status=success`,

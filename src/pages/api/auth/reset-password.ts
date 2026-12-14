@@ -35,11 +35,26 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     let invitation: typeof tenantInvitations.$inferSelect | undefined;
-    if (targetUser.status === 'pending') {
+    const isPendingActivation = targetUser.status === 'pending';
+    const isPendingTenantEmailActivation =
+      targetUser.status === 'active' &&
+      targetUser.role === 'tenant' &&
+      !targetUser.emailVerified &&
+      Boolean(targetUser.registeredBy);
+
+    if (isPendingActivation || isPendingTenantEmailActivation) {
+      if (!targetUser.email) {
+        throw new AppError('Akun ini belum memiliki email untuk verifikasi.', 400, undefined, 'EMAIL_REQUIRED');
+      }
       invitation = await db.query.tenantInvitations.findFirst({
         where: and(eq(tenantInvitations.email, targetUser.email), gt(tenantInvitations.expiresAt, new Date())),
       });
-      if (!invitation || !targetUser.registeredBy || invitation.invitedBy !== targetUser.registeredBy || invitation.acceptedAt) {
+      if (
+        !invitation ||
+        !targetUser.registeredBy ||
+        (isPendingActivation && invitation.invitedBy !== targetUser.registeredBy) ||
+        invitation.acceptedAt
+      ) {
         throw new AppError('Undangan tidak valid atau telah kedaluwarsa.', 400, undefined, 'INVALID_INVITATION');
       }
     }
@@ -55,8 +70,14 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     if (invitation) {
-      const activated = await db.update(users).set({ status: 'active', emailVerified: true, ...(name ? { name } : {}) })
-        .where(and(eq(users.id, targetUser.id), eq(users.status, 'pending')))
+      const activationTargetWhere = isPendingActivation
+        ? and(eq(users.id, targetUser.id), eq(users.status, 'pending'))
+        : and(eq(users.id, targetUser.id), eq(users.status, 'active'), eq(users.emailVerified, false));
+
+      const activated = await db
+        .update(users)
+        .set({ status: 'active', emailVerified: true, ...(name ? { name } : {}) })
+        .where(activationTargetWhere)
         .returning({ id: users.id });
       if (activated.length) {
         await db.delete(sessions).where(eq(sessions.userId, targetUser.id));

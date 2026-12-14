@@ -36,7 +36,8 @@ export const bugReportSourceEnum = pgEnum('bug_report_source', ['site_builder', 
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-  email: text('email').notNull().unique(),
+  email: text('email').unique(),
+  phone: text('phone'),
   emailVerified: boolean('email_verified').default(true).notNull(),
   image: text('image'),
 
@@ -48,7 +49,9 @@ export const users = pgTable('users', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
   deletedAt: timestamp('deleted_at'),
   registeredBy: text('registered_by'),
-});
+}, (table) => ({
+  usersPhoneIdx: index('users_phone_idx').on(table.phone),
+}));
 
 export const tenantInvitations = pgTable('tenant_invitations', {
   id: text('id').primaryKey(),

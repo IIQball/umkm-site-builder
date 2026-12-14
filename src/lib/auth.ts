@@ -178,8 +178,20 @@ function createAuth(secret: string) {
           if (user?.status === 'suspended') {
             throw new APIError('UNAUTHORIZED', { message: 'ACCOUNT_SUSPENDED' });
           }
-          if (isActivationPendingUser(user)) {
+          if (user?.status === 'pending') {
             throw new APIError('UNAUTHORIZED', { message: 'ACCOUNT_PENDING_ACTIVATION' });
+          }
+          if (isActivationPendingUser(user)) {
+            if (!user?.email) {
+              throw new APIError('UNAUTHORIZED', { message: 'ACCOUNT_PENDING_ACTIVATION' });
+            }
+            const pendingInvite = await db.query.tenantInvitations?.findFirst?.({
+              where: (inv, { and: andFn, eq: eqFn, isNull: isNullFn }) =>
+                andFn(eqFn(inv.email, user.email!), isNullFn(inv.acceptedAt)),
+            });
+            if (pendingInvite) {
+              throw new APIError('UNAUTHORIZED', { message: 'ACCOUNT_PENDING_ACTIVATION' });
+            }
           }
           return { data: session };
         },
@@ -276,14 +288,6 @@ export async function getAuthenticatedUser(request: Request): Promise<Authentica
 }
 
 export {
-  isDesigner,
-  isActive,
-  isAuthorizedDesigner,
-  isAdmin,
-  isAuthorizedAdmin,
-  isSuperAdmin,
-  isAuthorizedSuperAdmin,
-  assertSuperAdminAction,
-  canManageStore,
-  getRedirectUrlForRole,
+  isDesigner, isActive, isAuthorizedDesigner, isAdmin, isAuthorizedAdmin,
+  isSuperAdmin, isAuthorizedSuperAdmin, assertSuperAdminAction, canManageStore, getRedirectUrlForRole,
 } from './auth/guards';

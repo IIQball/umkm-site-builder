@@ -5,10 +5,7 @@ export const PHONE_MAX_LENGTH = 15;
 export const PHONE_DIGITS_REGEX = /^[0-9]+$/;
 
 export const phoneField = z
-  .string({
-    required_error: 'Nomor HP wajib diisi',
-    invalid_type_error: 'Nomor HP harus berupa teks angka',
-  })
+  .string({ error: 'Nomor HP wajib diisi' })
   .trim()
   .min(1, 'Nomor HP wajib diisi')
   .regex(

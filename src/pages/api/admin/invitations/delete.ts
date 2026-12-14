@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
-import { db, tenantInvitations, users } from '@/db/index';
+import { db, tenantInvitations, users, verifications } from '@/db/index';
 import { getAuthenticatedUser, isAuthorizedAdmin } from '@/lib/auth';
 import { handleApiRoute, jsonSuccess, AppError } from '@/lib/utils';
-import { eq } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 
 export const DELETE: APIRoute = async (context): Promise<Response> => {
   return handleApiRoute(async () => {
@@ -45,6 +45,9 @@ export const DELETE: APIRoute = async (context): Promise<Response> => {
       pendingUser.status === 'active' &&
       !pendingUser.emailVerified
     ) {
+      await db
+        .delete(verifications)
+        .where(and(like(verifications.identifier, 'reset-password:%'), eq(verifications.value, pendingUser.id)));
       await db
         .update(users)
         .set({ email: null, emailVerified: false, updatedAt: new Date() })

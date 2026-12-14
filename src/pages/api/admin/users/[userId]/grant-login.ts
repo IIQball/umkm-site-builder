@@ -5,11 +5,12 @@ import {
   tenantInvitations,
   activityLogs,
   adminWhitelist,
+  verifications,
 } from '@/db/index';
 import { getAuthenticatedUser, isAuthorizedAdmin } from '@/lib/auth';
 import { grantTenantEmailSchema } from '@/schemas/admin';
 import { handleApiRoute, jsonSuccess, validate, AppError } from '@/lib/utils';
-import { and, eq, gt, isNull, ne } from 'drizzle-orm';
+import { and, eq, gt, isNull, like, ne, sql } from 'drizzle-orm';
 
 export const POST: APIRoute = async (context): Promise<Response> => {
   return handleApiRoute(async () => {
@@ -67,7 +68,7 @@ export const POST: APIRoute = async (context): Promise<Response> => {
     const existingEmailUser = await db
       .select({ id: users.id })
       .from(users)
-      .where(and(eq(users.email, validated.email), ne(users.id, userId)))
+      .where(and(sql`lower(${users.email}) = ${validated.email}`, ne(users.id, userId)))
       .limit(1);
 
     if (existingEmailUser.length > 0) {
@@ -77,7 +78,7 @@ export const POST: APIRoute = async (context): Promise<Response> => {
     const whitelisted = await db
       .select({ id: adminWhitelist.id })
       .from(adminWhitelist)
-      .where(eq(adminWhitelist.email, validated.email))
+      .where(sql`lower(${adminWhitelist.email}) = ${validated.email}`)
       .limit(1);
 
     if (whitelisted.length > 0) {
@@ -87,13 +88,13 @@ export const POST: APIRoute = async (context): Promise<Response> => {
       );
     }
 
-    if (targetUser.email !== validated.email) {
+    if (targetUser.email?.toLowerCase() !== validated.email) {
       const activeInvitation = await db
         .select({ id: tenantInvitations.id })
         .from(tenantInvitations)
         .where(
           and(
-            eq(tenantInvitations.email, validated.email),
+            sql`lower(${tenantInvitations.email}) = ${validated.email}`,
             isNull(tenantInvitations.acceptedAt),
             gt(tenantInvitations.expiresAt, new Date())
           )
@@ -107,6 +108,11 @@ export const POST: APIRoute = async (context): Promise<Response> => {
         );
       }
     }
+
+    // Revoke any outstanding reset-password / activation tokens for this user before replacing email
+    await db
+      .delete(verifications)
+      .where(and(like(verifications.identifier, 'reset-password:%'), eq(verifications.value, userId)));
 
     if (targetUser.email) {
       await db

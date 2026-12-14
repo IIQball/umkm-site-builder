@@ -1,4 +1,3 @@
-import { SQL } from "bun";
 import { drizzle } from "drizzle-orm/bun-sql";
 import { migrate } from "drizzle-orm/bun-sql/migrator";
 import { and, eq } from "drizzle-orm";
@@ -59,6 +58,8 @@ async function seedProduction(tx, admin) {
 }
 
 async function bootstrap() {
+  const bunSpecifier = "bun";
+  const { SQL } = globalThis.Bun ?? (await import(bunSpecifier));
   const { url, admin } = readInputs();
   // Bun reads connection overrides even with an explicit URL. Use only this invocation's target.
   for (const key of Object.keys(process.env)) {

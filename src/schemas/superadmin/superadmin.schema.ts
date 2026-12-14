@@ -79,7 +79,7 @@ export type AdminStatusUpdateInput = z.infer<typeof adminStatusUpdateSchema>;
 export const manualTenantRegistrationSchema = z.object({
   role: z.literal('tenant'),
   name: z
-    .string({ required_error: 'Nama lengkap wajib diisi' })
+    .string({ error: 'Nama lengkap wajib diisi' })
     .trim()
     .min(3, 'Nama minimal 3 karakter')
     .max(100, 'Nama maksimal 100 karakter'),
@@ -89,12 +89,12 @@ export const manualTenantRegistrationSchema = z.object({
 export const manualStaffRegistrationSchema = z.object({
   role: z.enum(['designer', 'admin']),
   name: z
-    .string({ required_error: 'Nama lengkap wajib diisi' })
+    .string({ error: 'Nama lengkap wajib diisi' })
     .trim()
     .min(3, 'Nama minimal 3 karakter')
     .max(100, 'Nama maksimal 100 karakter'),
   email: z
-    .string({ required_error: 'Alamat email wajib diisi' })
+    .string({ error: 'Alamat email wajib diisi' })
     .trim()
     .toLowerCase()
     .email('Format email tidak valid'),
@@ -109,7 +109,7 @@ export type ManualUserRegistrationInput = z.infer<typeof manualUserRegistrationS
 
 export const grantTenantEmailSchema = z.object({
   email: z
-    .string({ required_error: 'Alamat email wajib diisi' })
+    .string({ error: 'Alamat email wajib diisi' })
     .trim()
     .toLowerCase()
     .min(1, 'Alamat email wajib diisi')

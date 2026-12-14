@@ -47,12 +47,14 @@ export function canManageStore(
 }
 
 export function isActivationPendingUser(user: {
+  role?: string | null;
   status?: string | null;
   registeredBy?: string | null;
   emailVerified?: boolean | null;
 } | null | undefined): boolean {
   if (!user) return false;
-  return user.status === 'pending' || Boolean(user.registeredBy && !user.emailVerified);
+  if (user.status === 'pending') return true;
+  return user.role === 'tenant' && Boolean(user.registeredBy) && !user.emailVerified;
 }
 
 export function getRedirectUrlForRole(role?: string | null): string {

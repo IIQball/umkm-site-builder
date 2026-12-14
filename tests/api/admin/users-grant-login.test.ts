@@ -38,7 +38,12 @@ vi.mock('@/db/index', () => ({
     expiresAt: 'mock_inv_expiresAt',
   },
   adminWhitelist: {
+    id: 'mock_wl_id',
     email: 'mock_wl_email',
+  },
+  verifications: {
+    identifier: 'mock_ver_identifier',
+    value: 'mock_ver_value',
   },
   activityLogs: {},
 }));

@@ -2,7 +2,7 @@
  * Designer Wallet & Ledger Types
  */
 
-export type PayoutStatus = 'pending' | 'processing' | 'completed' | 'rejected';
+export type PayoutStatus = 'pending' | 'processing' | 'completed' | 'rejected' | 'reversed';
 
 export interface PayoutDisbursementResult {
   status: string;

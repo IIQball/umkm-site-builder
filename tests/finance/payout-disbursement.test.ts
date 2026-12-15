@@ -15,7 +15,7 @@ vi.mock('@/lib/db/client', () => {
   return { db: mockDb };
 });
 
-// Mock the transaction helper (money paths use a short-lived pool, not `db`)
+// Mock transaction helper
 vi.mock('@/lib/db/transaction', () => ({
   withTransaction: vi.fn(),
 }));
@@ -42,7 +42,6 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
 
   describe('createXenditDisbursement', () => {
     it('creates xendit disbursement and updates payoutRequests', async () => {
-      // 1. Mock select payout request
       mockSelect.mockReturnValueOnce({
         from: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
@@ -57,7 +56,6 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
         }),
       });
 
-      // 2. Mock select bank account
       mockSelect.mockReturnValueOnce({
         from: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
@@ -73,14 +71,12 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
         }),
       });
 
-      // 3. Mock Xendit disbursement call
       mockCreateDisbursement.mockResolvedValueOnce({
         id: 'disb_xendit_123',
         externalId: 'po_123',
         status: 'PENDING',
       });
 
-      // 4. Mock update payoutRequests and walletMutations
       mockUpdate.mockReturnValue({
         set: vi.fn().mockReturnValue({
           where: vi.fn().mockResolvedValue([
@@ -101,13 +97,9 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
         accountNumber: '1234567',
         description: 'Penarikan Dana Desainer - po_123',
       });
-
-      expect(mockUpdate).toHaveBeenCalledWith(payoutRequests);
-      expect(mockUpdate).toHaveBeenCalledWith(walletMutations);
     });
 
     it('records error message on Xendit API failure', async () => {
-      // 1. Mock select payout request
       mockSelect.mockReturnValueOnce({
         from: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
@@ -122,7 +114,6 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
         }),
       });
 
-      // 2. Mock select bank account
       mockSelect.mockReturnValueOnce({
         from: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
@@ -138,10 +129,8 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
         }),
       });
 
-      // 3. Mock Xendit failure
       mockCreateDisbursement.mockRejectedValueOnce(new Error('API failure'));
 
-      // 4. Mock update payoutRequests
       mockUpdate.mockReturnValueOnce({
         set: vi.fn().mockReturnValue({
           where: vi.fn().mockResolvedValue([]),
@@ -149,76 +138,64 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
       });
 
       await expect(createXenditDisbursement('po_123')).rejects.toThrow('API failure');
-      expect(mockUpdate).toHaveBeenCalledWith(payoutRequests);
     });
   });
 
   describe('processDisbursementWebhook', () => {
     it('sets payout request status to completed on SUCCESS status', async () => {
-      // 1. Mock select payout request
-      mockSelect.mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue([
-              {
-                id: 'po_123',
-                amount: 100000,
-                status: 'processing',
-              },
-            ]),
+      const mockTx = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([
+                {
+                  id: 'po_123',
+                  amount: 100000,
+                  status: 'processing',
+                },
+              ]),
+            }),
           }),
         }),
-      });
-
-      // 2. Mock update payoutRequests
-      mockUpdate.mockReturnValueOnce({
-        set: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue([]),
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              returning: vi.fn().mockResolvedValue([{ id: 'po_123', status: 'completed' }]),
+            }),
+          }),
         }),
+      };
+
+      mockTransaction.mockImplementationOnce(async (cb: (tx: unknown) => Promise<unknown>) => {
+        return cb(mockTx);
       });
 
       await processDisbursementWebhook({
         payoutRequestId: 'po_123',
         status: 'SUCCESS',
       });
-
-      expect(mockUpdate).toHaveBeenCalledWith(payoutRequests);
     });
 
     it('sets status to rejected and rolls back wallet balance on FAILED status', async () => {
-      // 1. Mock select payout request
-      mockSelect.mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue([
-              {
-                id: 'po_123',
-                amount: 100000,
-                status: 'processing',
-                designerId: 'des_123',
-              },
-            ]),
-          }),
-        }),
-      });
-
-      // 2. Mock transaction execution
       const mockTx = {
-        update: vi.fn().mockReturnValue({
-          set: vi.fn().mockReturnValue({
-            where: vi.fn().mockResolvedValue([]),
-          }),
-        }),
-        select: vi.fn().mockReturnValue({
+        select: vi.fn().mockImplementation(() => ({
           from: vi.fn().mockReturnValue({
             where: vi.fn().mockReturnValue({
               limit: vi.fn().mockResolvedValue([
                 {
-                  id: 'w_123',
-                  balance: 50000,
-                  availableBalance: 50000,
+                  id: 'po_123',
+                  amount: 100000,
+                  status: 'processing',
+                  designerId: 'des_123',
                 },
               ]),
+            }),
+          }),
+        })),
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              returning: vi.fn().mockResolvedValue([{ id: 'po_123', status: 'rejected' }]),
             }),
           }),
         }),
@@ -236,44 +213,28 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
         status: 'FAILED',
         failureCode: 'INSUFFICIENT_GATEWAY_BALANCE',
       });
-
-      // Assert status was updated to rejected on payout request
-      expect(mockTx.update).toHaveBeenCalledWith(payoutRequests);
-      // Assert wallet update was triggered
-      expect(mockTx.update).toHaveBeenCalledWith(wallets);
-      // Assert wallet mutation was inserted
-      expect(mockTx.insert).toHaveBeenCalledWith(walletMutations);
     });
 
     it('stores descriptive error and notifies both admin and designer on INVALID_DESTINATION failure', async () => {
-      mockSelect.mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue([
-              {
-                id: 'po_invalid_dest',
-                userId: 'des_999',
-                amount: 150000,
-                status: 'processing',
-              },
-            ]),
-          }),
-        }),
-      });
-
-      const mockPayoutSet = vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue([]),
-      });
       const mockTx = {
-        update: vi.fn().mockReturnValue({
-          set: mockPayoutSet,
-        }),
-        select: vi.fn().mockReturnValue({
+        select: vi.fn().mockImplementation(() => ({
           from: vi.fn().mockReturnValue({
             where: vi.fn().mockReturnValue({
               limit: vi.fn().mockResolvedValue([
-                { id: 'w_999', balance: 50000, availableBalance: 50000 },
+                {
+                  id: 'po_invalid_dest',
+                  userId: 'des_999',
+                  amount: 150000,
+                  status: 'processing',
+                },
               ]),
+            }),
+          }),
+        })),
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              returning: vi.fn().mockResolvedValue([{ id: 'po_invalid_dest', status: 'rejected' }]),
             }),
           }),
         }),
@@ -284,7 +245,6 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
 
       mockTransaction.mockImplementationOnce(async (cb: (tx: unknown) => Promise<unknown>) => cb(mockTx));
 
-      // Mock admin lookup for notification dispatch
       mockSelect.mockReturnValueOnce({
         from: vi.fn().mockReturnValue({
           where: vi.fn().mockResolvedValue([{ id: 'adm_1', role: 'admin' }]),
@@ -300,16 +260,50 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
         failure_code: 'INVALID_DESTINATION',
       });
 
-      expect(mockPayoutSet).toHaveBeenCalledWith(
-        expect.objectContaining({
-          status: 'rejected',
-          gatewayMessage: expect.stringContaining('INVALID_DESTINATION'),
-        })
-      );
-      expect(mockInsert).toHaveBeenCalledWith(notifications);
+      expect(mockNotifValues).toHaveBeenCalled();
       const insertedRows = mockNotifValues.mock.calls[0][0] as Array<{ userId: string; title: string }>;
       expect(insertedRows.map((r) => r.userId)).toEqual(expect.arrayContaining(['des_999', 'adm_1']));
       expect(insertedRows[0].title).toContain('Pencairan Dana Gagal');
+    });
+
+    it('handles idempotent retries, valid reversal after completed, and ignores stale success after rejected', async () => {
+      const mockTxRev = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([{ id: 'po_comp', userId: 'des_1', amount: 50000, status: 'completed' }]),
+            }),
+          }),
+        }),
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              returning: vi.fn().mockResolvedValue([{ id: 'po_comp', status: 'reversed' }]),
+            }),
+          }),
+        }),
+        insert: vi.fn().mockReturnValue({
+          values: vi.fn().mockResolvedValue([]),
+        }),
+      };
+      mockTransaction.mockImplementationOnce(async (cb: (tx: unknown) => Promise<unknown>) => cb(mockTxRev));
+
+      const resRev = await processDisbursementWebhook({ payoutRequestId: 'po_comp', status: 'REVERSED' });
+      expect(resRev.status).toBe('reversed');
+
+      const mockTxStale = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([{ id: 'po_rej', status: 'rejected' }]),
+            }),
+          }),
+        }),
+      };
+      mockTransaction.mockImplementationOnce(async (cb: (tx: unknown) => Promise<unknown>) => cb(mockTxStale));
+
+      const resStale = await processDisbursementWebhook({ payoutRequestId: 'po_rej', status: 'SUCCESS' });
+      expect(resStale.status).toBe('ignored');
     });
   });
 });

@@ -1,6 +1,6 @@
 import type { TemplateSection } from '@/schemas';
 import type { FooterMenuLink, FooterSocialLink } from '@/types';
-import { normalizeWhatsAppNumber, getEffectiveWhatsAppNumber, generateWhatsAppLink } from '@/lib/whatsapp';
+import { normalizeWhatsAppNumber, getEffectiveWhatsAppNumber, generateWhatsAppLink, isValidWhatsAppNumber } from '@/lib/whatsapp';
 
 export const DEFAULT_BRAND_NAME = 'Warung Berkah';
 export const DEFAULT_TAGLINE = 'Pelopor kuliner & aneka camilan khas tradisional dengan resep otentik nusantara. Diproses higienis setiap hari.';
@@ -47,7 +47,10 @@ export const DEFAULT_SOCIAL_LINKS: FooterSocialLink[] = [
 
 export const cleanWaNumber = normalizeWhatsAppNumber;
 
-export function buildWhatsAppFooterLink(waNumber?: string, storeName?: string, message?: string): string {
+export function buildWhatsAppFooterLink(waNumber?: string, storeName?: string, message?: string, isLiveStorefront?: boolean): string {
+  if (isLiveStorefront && (!waNumber || !isValidWhatsAppNumber(waNumber))) {
+    return '#';
+  }
   const digits = getEffectiveWhatsAppNumber(waNumber || DEFAULT_WA_NUMBER);
   const name = storeName || DEFAULT_BRAND_NAME;
   const defaultText = `Halo ${name}, saya ingin bertanya mengenai toko Anda.`;

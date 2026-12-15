@@ -24,14 +24,25 @@ export function getEffectiveWhatsAppNumber(phone?: string | null): string {
   return formatted || DEFAULT_DEMO_WA_NUMBER;
 }
 
+export function isValidWhatsAppNumber(phone?: string | null): boolean {
+  const formatted = normalizeWhatsAppNumber(phone);
+  return Boolean(formatted && /^628[0-9]{7,12}$/.test(formatted));
+}
+
 export function generateWhatsAppLink(phone?: string | null, customText?: string): string {
-  const formattedPhone = getEffectiveWhatsAppNumber(phone);
+  if (!isValidWhatsAppNumber(phone)) {
+    return '#';
+  }
+  const formattedPhone = normalizeWhatsAppNumber(phone);
   const message = customText || 'Halo, saya tertarik dengan produk di toko Anda. Boleh minta informasi lebih lanjut?';
   return `https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`;
 }
 
 export function generateWhatsAppOrderUrl(phone: string, productName: string, productPrice?: number, variantInfo?: string): string {
-  const formattedPhone = getEffectiveWhatsAppNumber(phone);
+  if (!isValidWhatsAppNumber(phone)) {
+    return '#';
+  }
+  const formattedPhone = normalizeWhatsAppNumber(phone);
 
   let message = `Halo, saya tertarik dengan produk ${productName}`;
   if (typeof productPrice === 'number') {
@@ -53,6 +64,9 @@ export function openWhatsAppWithTracking(
   waLink: string,
   storeId?: string
 ): void {
+  if (!waLink || waLink === '#') {
+    return;
+  }
   // Fire tracking event without waiting (fire-and-forget)
   if (storeId && typeof window !== 'undefined') {
     trackAnalyticsEvent(storeId, 'wa_click').catch(() => {

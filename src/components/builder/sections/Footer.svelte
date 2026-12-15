@@ -65,7 +65,7 @@
   $: storeHours = store?.customization?.storeHours || store?.storeHours || (props?.storeHours as string) || DEFAULT_STORE_HOURS;
   $: rawWaNumber = store?.waNumber || props?.whatsappNumber || DEFAULT_WA_NUMBER;
   $: whatsappNumber = rawWaNumber;
-  $: whatsappLink = buildWhatsAppFooterLink(rawWaNumber, brandName);
+  $: whatsappLink = buildWhatsAppFooterLink(rawWaNumber, brandName, undefined, isLiveStorefront);
 
   $: googleMapsUrl = store?.googleMapsUrl || props?.googleMapsUrl || '';
   $: mapEmbedUrl = buildMiniMapEmbedUrl(googleMapsUrl || address);

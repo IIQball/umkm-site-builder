@@ -5,7 +5,7 @@
   import SectionRenderer from '@/components/builder/registry/SectionRenderer.svelte';
   import { editorStore, canvasStore } from '@/components/builder/stores/editorStore';
   import StoreStatusBanner from './StoreStatusBanner.svelte';
-  import { monitorCLS } from '@/lib/performance/cls.helpers';
+  import { isValidWhatsAppNumber } from '@/lib/whatsapp';
   import { trackAnalyticsEvent } from '@/lib/analytics/track';
 
   export let config: TemplateConfig;
@@ -81,6 +81,7 @@
               // isLiveStorefront=true: always use real DB products (even empty []). Never fall back to template demo data.
               products: products,
               whatsappNumber: store?.waNumber || section.props?.whatsappNumber,
+  hasValidWhatsApp: store?.waNumber ? isValidWhatsAppNumber(store.waNumber) : true,
               storeName: store?.name || section.props?.storeName,
               storeId: store?.id,
             }
@@ -101,6 +102,7 @@
               address: store?.address || section.props?.address,
               categories: categories.length > 0 ? categories : (section.props?.categories || []),
               whatsappNumber: store?.waNumber || section.props?.whatsappNumber,
+  hasValidWhatsApp: store?.waNumber ? isValidWhatsAppNumber(store.waNumber) : true,
               whatsappTemplate: store?.whatsappTemplate || section.props?.whatsappTemplate,
             }
           }
@@ -110,6 +112,7 @@
             props: {
               ...(section.props || {}),
               whatsappNumber: store?.waNumber || section.props?.whatsappNumber,
+  hasValidWhatsApp: store?.waNumber ? isValidWhatsAppNumber(store.waNumber) : true,
               storeName: store?.name || section.props?.storeName,
             }
           }
@@ -119,6 +122,7 @@
             props: {
               ...(section.props || {}),
               whatsappNumber: store?.waNumber || section.props?.whatsappNumber,
+  hasValidWhatsApp: store?.waNumber ? isValidWhatsAppNumber(store.waNumber) : true,
               storeName: store?.name || section.props?.storeName,
             }
           }
@@ -133,6 +137,7 @@
               latitude: store?.latitude ?? section.props?.latitude,
               longitude: store?.longitude ?? section.props?.longitude,
               whatsappNumber: store?.waNumber || section.props?.whatsappNumber,
+  hasValidWhatsApp: store?.waNumber ? isValidWhatsAppNumber(store.waNumber) : true,
               storeName: store?.name || section.props?.storeName,
               branches: (Array.isArray(section.props?.branches) && section.props.branches.length > 0)
                 ? section.props.branches
@@ -149,6 +154,7 @@
               logoImageUrl: section.props?.logoImageUrl || config.sections.find((s) => s.type === 'header_announcement')?.props?.logoImageUrl || store?.logoUrl,
               address: store?.address || section.props?.address,
               whatsappNumber: store?.waNumber || section.props?.whatsappNumber,
+  hasValidWhatsApp: store?.waNumber ? isValidWhatsAppNumber(store.waNumber) : true,
               googleMapsUrl: store?.googleMapsUrl || section.props?.googleMapsUrl,
             }
           }

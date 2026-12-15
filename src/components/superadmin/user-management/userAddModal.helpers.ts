@@ -4,10 +4,10 @@ import { authClient } from '@/lib/auth-client';
 export interface CreatedTenantSummary {
   id: string;
   name: string;
-  phone: string;
+  phone: string | null;
 }
 
-export async function registerTenantByPhone(params: {
+export async function registerAssistedTenant(params: {
   name: string;
   phone: string;
 }): Promise<{ ok: boolean; data?: CreatedTenantSummary; message: string }> {
@@ -17,7 +17,7 @@ export async function registerTenantByPhone(params: {
     body: JSON.stringify({
       role: 'tenant',
       name: params.name.trim(),
-      phone: params.phone.trim(),
+      phone: params.phone.trim() || undefined,
     }),
     fallbackError: 'Gagal mendaftarkan merchant',
   });
@@ -31,7 +31,7 @@ export async function registerTenantByPhone(params: {
     data: {
       id: result.data.id,
       name: result.data.name || params.name.trim(),
-      phone: result.data.phone || params.phone.trim(),
+      phone: result.data.phone,
     },
     message: 'Akun merchant berhasil didaftarkan dan langsung aktif!',
   };

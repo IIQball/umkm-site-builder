@@ -1,6 +1,7 @@
 import { db } from '@/lib/db/client';
-import { stores } from '@/db/schema';
+import { stores, users } from '@/db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
+import type { AuthenticatedUser } from '@/types';
 
 export interface ManagedByAdminInfo {
   name: string;
@@ -19,6 +20,19 @@ export interface PublicStoreDetail {
   status: string;
   customization: unknown;
   managedByAdmin: ManagedByAdminInfo | null;
+}
+
+export async function canOnboardMerchant(admin: AuthenticatedUser, tenantId: string): Promise<boolean> {
+  if (admin.status !== 'active' || (admin.role !== 'admin' && admin.role !== 'superadmin')) return false;
+
+  const [merchant] = await db.select({ id: users.id }).from(users).where(and(
+    eq(users.id, tenantId),
+    eq(users.role, 'tenant'),
+    eq(users.status, 'active'),
+    isNull(users.deletedAt),
+    admin.role === 'admin' ? eq(users.registeredBy, admin.id) : undefined,
+  )).limit(1);
+  return Boolean(merchant);
 }
 
 /**

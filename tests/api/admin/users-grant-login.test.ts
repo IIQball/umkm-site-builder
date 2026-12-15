@@ -6,12 +6,20 @@ import type { APIContext } from 'astro';
 
 const selectQueue: unknown[][] = [];
 
+vi.mock('@/lib/db/transaction', async () => {
+  const { db: transactionDb } = await import('@/db/index');
+  return { withTransaction: (fn: (tx: typeof transactionDb) => unknown) => fn(transactionDb) };
+});
+
 vi.mock('@/db/index', () => ({
   db: {
     select: vi.fn(() => ({
       from: vi.fn(() => ({
         where: vi.fn(() => ({
-          limit: vi.fn().mockImplementation(async () => selectQueue.shift() ?? []),
+          limit: vi.fn(() => {
+            const result = Promise.resolve(selectQueue.shift() ?? []);
+            return Object.assign(result, { for: () => result });
+          }),
         })),
       })),
     })),

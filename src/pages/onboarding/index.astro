@@ -3,6 +3,7 @@ import DashboardLayout from "@/layouts/DashboardLayout.astro";
 import OnboardingWizard from "@/components/onboarding/OnboardingWizard.svelte";
 import { getAuthenticatedUser, canManageStore } from "@/lib/auth";
 import { getMaxStoreBranches } from "@/services/finance";
+import { canOnboardMerchant } from "@/services/stores";
 import { db } from "@/db";
 import {
   stores,
@@ -67,6 +68,11 @@ if (storeIdParam) {
       },
     },
   });
+  if (isAdminOrSuper && (store
+    ? !canManageStore(user, store)
+    : !(await canOnboardMerchant(user, tenantIdParam)))) {
+    return Astro.redirect("/admin/merchants");
+  }
 } else {
   // Tenant viewing own store
   store = await db.query.stores.findFirst({

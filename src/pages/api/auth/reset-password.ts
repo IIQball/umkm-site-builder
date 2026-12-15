@@ -72,7 +72,12 @@ export const POST: APIRoute = async ({ request }) => {
     if (invitation) {
       const activationTargetWhere = isPendingActivation
         ? and(eq(users.id, targetUser.id), eq(users.status, 'pending'))
-        : and(eq(users.id, targetUser.id), eq(users.status, 'active'), eq(users.emailVerified, false));
+        : and(
+            eq(users.id, targetUser.id),
+            eq(users.status, 'active'),
+            eq(users.emailVerified, false),
+            eq(users.email, invitation.email)
+          );
 
       const activated = await db
         .update(users)

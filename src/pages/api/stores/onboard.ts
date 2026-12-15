@@ -5,7 +5,7 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { OnboardStoreInput } from '@/lib/stores/schemas';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { getMaxStoreBranches } from '@/services/finance';
-import { hasExistingStore, isSubdomainTaken } from '@/services/stores';
+import { canOnboardMerchant, hasExistingStore, isSubdomainTaken } from '@/services/stores';
 import { ZodError } from 'zod';
 import { handleApiRoute, jsonSuccess, jsonError, parseJsonBody } from '@/lib/utils/api-handler';
 import { resolveStoreCoordinates } from '@/lib/stores/coordinates';
@@ -32,6 +32,10 @@ export const POST: APIRoute = async ({ request }) => {
       const body = await parseJsonBody(request);
       const parsedData = OnboardStoreInput.parse(body);
     const { subdomain, name, categoryId, waNumber, googleMapsUrl, address, regionData, templateId, tenantId } = parsedData;
+
+    if (isAdminOrSuper && (!tenantId || !(await canOnboardMerchant(user, tenantId)))) {
+      return jsonError('Anda tidak memiliki izin membuat toko untuk merchant ini', 403, undefined, 'FORBIDDEN');
+    }
 
     const maxBranches = await getMaxStoreBranches();
     const mapsCustomization = (parsedData.customization as Record<string, unknown> | undefined)?.maps as { branches?: unknown[] } | undefined;

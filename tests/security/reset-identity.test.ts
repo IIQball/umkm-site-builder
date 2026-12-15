@@ -1,95 +1,63 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/db/client', () => {
-  const mockDb = {
-    query: {
-      verifications: { findFirst: vi.fn() },
-      users: { findFirst: vi.fn() },
-      tenantInvitations: { findFirst: vi.fn() },
-    },
-    insert: vi.fn(),
-    update: vi.fn(),
+const mocks = vi.hoisted(() => ({ verification: vi.fn(), user: vi.fn(), invitation: vi.fn(), reset: vi.fn(), update: vi.fn(), audit: vi.fn() }));
+vi.mock('@/db/index', () => ({
+  db: {
+    query: { verifications: { findFirst: mocks.verification }, users: { findFirst: mocks.user }, tenantInvitations: { findFirst: mocks.invitation } },
+    update: mocks.update,
     delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) })),
-  };
-  return { db: mockDb, getDb: () => mockDb };
-});
-vi.mock('@/db/index', async () => {
-  const { db } = await import('@/lib/db/client');
-  return {
-    db,
-    users: { id: 'id', status: 'status', emailVerified: 'email_verified' },
-    sessions: { userId: 'user_id' },
-    tenantInvitations: { id: 'id', email: 'email', expiresAt: 'expires' },
-    verifications: { identifier: 'identifier', expiresAt: 'expires' },
-  };
-});
-vi.mock('@/lib/auth', () => ({ auth: { api: { resetPassword: vi.fn() } } }));
-
-import { db } from '@/db/index';
-import { db as clientDb } from '@/lib/db/client';
-import { auth } from '@/lib/auth';
-
-let POST: typeof import('@/pages/api/auth/reset-password').POST;
-beforeAll(async () => {
-  ({ POST } = await import('@/pages/api/auth/reset-password'));
-});
-
-const mockVerification = clientDb.query.verifications.findFirst as ReturnType<typeof vi.fn>;
-const mockUser = clientDb.query.users.findFirst as ReturnType<typeof vi.fn>;
-const mockInvitation = clientDb.query.tenantInvitations.findFirst as ReturnType<typeof vi.fn>;
-const mockReset = auth.api.resetPassword as unknown as ReturnType<typeof vi.fn>;
-const insertValues = vi.fn().mockResolvedValue(undefined);
+  },
+  users: { id: 'id', status: 'status', email: 'email', emailVerified: 'email_verified' },
+  sessions: { userId: 'user_id' },
+  tenantInvitations: { id: 'id', email: 'email', expiresAt: 'expires' },
+  verifications: { identifier: 'identifier', expiresAt: 'expires' },
+}));
+vi.mock('@/lib/auth', () => ({ auth: { api: { resetPassword: mocks.reset } } }));
+vi.mock('@/services/audit.service', () => ({ logActivity: mocks.audit }));
+import { POST } from '@/pages/api/auth/reset-password';
 
 describe('password reset identity', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (clientDb.insert as ReturnType<typeof vi.fn>).mockReturnValue({ values: insertValues });
-    mockVerification.mockResolvedValue({ value: 'token-owner' });
-    mockUser.mockResolvedValue({ id: 'token-owner', email: 'owner@example.test', role: 'tenant', status: 'suspended' });
-    mockReset.mockResolvedValue({});
+    mocks.verification.mockResolvedValue({ value: 'token-owner' });
+    mocks.user.mockResolvedValue({ id: 'token-owner', email: 'owner@example.test', role: 'tenant', status: 'suspended' });
+    mocks.reset.mockResolvedValue({});
   });
   it('ignores the supplied uid and does not activate a suspended user', async () => {
     const request = new Request('https://example.test/api/auth/reset-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'token', password: 'password123', uid: 'other-user' }) });
     const response = await POST({ request } as Parameters<typeof POST>[0]);
     expect(response.status).toBe(200);
-    expect(db.update).not.toHaveBeenCalled();
-    expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({ userId: 'token-owner' }));
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ userId: 'token-owner' }));
   });
   it('rejects pending accounts without a valid invitation before changing the password', async () => {
-    mockUser.mockResolvedValue({ id: 'token-owner', email: 'owner@example.test', status: 'pending', registeredBy: 'admin' });
-    mockInvitation.mockResolvedValue(undefined);
+    mocks.user.mockResolvedValue({ id: 'token-owner', email: 'owner@example.test', status: 'pending', registeredBy: 'admin' });
+    mocks.invitation.mockResolvedValue(undefined);
     const request = new Request('https://example.test/api/auth/reset-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'token', password: 'password123' }) });
     const response = await POST({ request } as Parameters<typeof POST>[0]);
     expect(response.status).toBe(400);
-    expect(mockReset).not.toHaveBeenCalled();
+    expect(mocks.reset).not.toHaveBeenCalled();
   });
-  it('verifies email for an active phone-registered tenant with a valid invitation', async () => {
-    mockUser.mockResolvedValue({
-      id: 'token-owner',
-      email: 'keluarga@example.test',
-      role: 'tenant',
-      status: 'active',
-      emailVerified: false,
-      registeredBy: 'admin-1',
-    });
-    mockInvitation.mockResolvedValue({
-      id: 'inv-1',
-      email: 'keluarga@example.test',
-      invitedBy: 'admin-1',
-      acceptedAt: null,
-    });
-    const whereMock = vi.fn(() => ({ returning: vi.fn().mockResolvedValue([{ id: 'token-owner' }]) }));
-    const setMock = vi.fn(() => ({ where: whereMock }));
-    (db.update as ReturnType<typeof vi.fn>).mockReturnValue({ set: setMock });
 
+  it('verifies an email granted after assisted registration', async () => {
+    const email = 'owner@example.test';
+    mocks.user.mockResolvedValue({
+      id: 'token-owner', email, role: 'tenant', status: 'active', emailVerified: false, registeredBy: 'admin',
+    });
+    mocks.invitation.mockResolvedValue({ id: 'invitation', email, invitedBy: 'superadmin', acceptedAt: null });
+    const returning = vi.fn().mockResolvedValue([{ id: 'token-owner' }]);
+    const set = vi.fn(() => ({ where: vi.fn(() => ({ returning })) }));
+    mocks.update.mockReturnValue({ set });
     const request = new Request('https://example.test/api/auth/reset-password', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ token: 'token', password: 'password123' }),
     });
+
     const response = await POST({ request } as Parameters<typeof POST>[0]);
+
     expect(response.status).toBe(200);
-    expect(mockReset).toHaveBeenCalled();
-    expect(setMock).toHaveBeenCalledWith(expect.objectContaining({ status: 'active', emailVerified: true }));
+    expect(mocks.reset).toHaveBeenCalled();
+    expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: 'active', emailVerified: true }));
   });
 });

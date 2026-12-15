@@ -71,26 +71,43 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     if (invitation) {
-      await withTransaction(async (tx) => {
-        const activationTargetWhere = isPendingActivation
-          ? and(eq(users.id, targetUser.id), eq(users.status, 'pending'))
-          : and(
-              eq(users.id, targetUser.id),
-              eq(users.status, 'active'),
-              eq(users.emailVerified, false),
-              eq(users.email, invitation.email)
-            );
+      try {
+        await withTransaction(async (tx) => {
+          const activationTargetWhere = isPendingActivation
+            ? and(eq(users.id, targetUser.id), eq(users.status, 'pending'))
+            : and(
+                eq(users.id, targetUser.id),
+                eq(users.status, 'active'),
+                eq(users.emailVerified, false),
+                eq(users.email, invitation.email)
+              );
 
-        const activated = await tx
-          .update(users)
-          .set({ status: 'active', emailVerified: true, ...(name ? { name } : {}) })
-          .where(activationTargetWhere)
-          .returning({ id: users.id });
-        if (activated.length) {
-          await tx.delete(sessions).where(eq(sessions.userId, targetUser.id));
-          await tx.delete(tenantInvitations).where(eq(tenantInvitations.id, invitation.id));
+          const activated = await tx
+            .update(users)
+            .set({ status: 'active', emailVerified: true, ...(name ? { name } : {}) })
+            .where(activationTargetWhere)
+            .returning({ id: users.id });
+          if (activated.length) {
+            await tx.delete(sessions).where(eq(sessions.userId, targetUser.id));
+            await tx.delete(tenantInvitations).where(eq(tenantInvitations.id, invitation.id));
+          }
+        });
+      } catch (txError) {
+        errorLog('MERCHANT_ACTIVATION_TX', txError);
+        try {
+          await auth.api.requestPasswordReset({
+            body: { email: targetUser.email! },
+            headers: request.headers,
+          });
+          throw new AppError('Aktivasi akun gagal. Tautan aktivasi baru telah dikirimkan ke email Anda. Silakan gunakan tautan baru tersebut.', 400, undefined, 'ACTIVATION_FAILED_NEW_LINK_SENT');
+        } catch (resendError) {
+          if (resendError instanceof AppError && resendError.code === 'ACTIVATION_FAILED_NEW_LINK_SENT') {
+            throw resendError;
+          }
+          errorLog('MERCHANT_ACTIVATION_RESEND', resendError);
+          throw new AppError('Aktivasi akun gagal. Silakan minta admin Anda untuk mengirim ulang undangan.', 400, undefined, 'ACTIVATION_FAILED_ASK_ADMIN');
         }
-      });
+      }
     }
     await logActivity({
       userId: targetUser.id,

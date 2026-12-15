@@ -4,7 +4,11 @@ import { withTransaction } from '@/lib/db/transaction';
 import { wallets, walletMutations, payoutRequests, platformSettings } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { getAuthenticatedUser, isAuthorizedDesigner } from '@/lib/auth';
-import { calculateEligibleBalance, createXenditDisbursement, getOrCreateWallet } from '@/services/finance';
+import {
+  calculateEligibleBalance,
+  createXenditDisbursement,
+  getOrCreateWallet,
+} from '@/services/finance';
 import { payoutSchema } from '@/schemas';
 import { handleApiRoute, validate, AppError, jsonSuccess } from '@/lib/utils';
 import { formatIDR } from '@/lib/currency';
@@ -109,7 +113,7 @@ export const POST: APIRoute = async (context): Promise<Response> => {
         throw new AppError('Saldo tersedia tidak mencukupi untuk melakukan penarikan', 400, undefined, 'VALIDATION_ERROR');
       }
 
-      // 4. Run atomic database transaction
+      // 4. Run atomic database transaction with external call
       let newPayout;
       try {
         newPayout = await withTransaction(async (tx) => {
@@ -176,10 +180,38 @@ export const POST: APIRoute = async (context): Promise<Response> => {
         throw txError;
       }
 
+      // 5. Initiate external disbursement AND mark payout as pending on gateway reference
       try {
+        await db
+          .update(payoutRequests)
+          .set({
+            gatewayReference: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(payoutRequests.id, newPayout.id), eq(payoutRequests.status, 'processing')));
+
         await createXenditDisbursement(newPayout.id);
       } catch (err) {
-        console.error('Failed to initiate Xendit disbursement:', err);
+        const errorMessage = err instanceof Error ? err.message : 'Unknown Xendit error';
+        const isTimeoutOrUnknown = /timeout|network|socket|conn|econn|ETIMEDOUT|ECONNRESET/i.test(errorMessage);
+
+        await db
+          .update(payoutRequests)
+          .set({
+            gatewayMessage: isTimeoutOrUnknown ? `Pending/Unknown Gateway Outcome: ${errorMessage}` : errorMessage,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(payoutRequests.id, newPayout.id), eq(payoutRequests.status, 'processing')));
+
+        if (isTimeoutOrUnknown) {
+          console.warn('Xendit disbursement fallback to pending state due to:', errorMessage);
+          return newPayout;
+        }
+
+        if (err instanceof AppError) {
+          throw err;
+        }
+        throw new AppError(errorMessage, 400, 'XENDIT_DISBURSEMENT_ERROR');
       }
 
       return newPayout;

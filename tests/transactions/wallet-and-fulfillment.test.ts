@@ -6,19 +6,19 @@ import {
   debitWallet,
   getDesignerWalletSummary,
   transactionService,
-} from '@/services';
-import { db } from '@/lib/db/client';
+} from '../../../src/services';
+import { db } from '../../../src/lib/db/client';
 
-vi.mock('@/lib/db/client', () => {
+vi.mock('../../../src/lib/db/client', () => {
   const mockDb = { select: vi.fn(), insert: vi.fn(), update: vi.fn() };
   return { db: mockDb, getDb: () => mockDb };
 });
 
-vi.mock('@/lib/db/transaction', () => ({
+vi.mock('../../../src/lib/db/transaction', () => ({
   withTransaction: vi.fn(async <T>(fn: (tx: typeof db) => Promise<T>): Promise<T> => fn(db)),
 }));
 
-vi.mock('@/lib/finance/xendit', () => ({
+vi.mock('../../../src/lib/finance/xendit', () => ({
   xenditClient: { createInvoice: vi.fn(), getInvoice: vi.fn(), verifyWebhookSignature: vi.fn() },
 }));
 
@@ -167,11 +167,12 @@ describe('Financial Engine & Ledger Service', () => {
           from: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([{ id: 'w_123', designerId: 'd1', balance: 75000 }]) }) }),
         });
         const mockMutations = [
-          { id: 'm_2', walletId: 'w_123', type: 'CREDIT', amount: 50000, balanceAfter: 75000, description: 'C2', referenceId: 't2', createdAt: new Date() },
-          { id: 'm_1', walletId: 'w_123', type: 'CREDIT', amount: 25000, balanceAfter: 25000, description: 'C1', referenceId: 't1', createdAt: new Date() },
+          { id: 'm_2', walletId: 'w_123', type: 'CREDIT', amount: 50000, balanceAfter: 75000, description: 'C2', referenceId: 't2' },
+          { id: 'm_1', walletId: 'w_123', type: 'CREDIT', amount: 25000, balanceAfter: 25000, description: 'C1', referenceId: 't1' },
         ];
+        const mockQuery = { limit: vi.fn().mockResolvedValue(mockMutations) };
         mockDb.select.mockReturnValueOnce({
-          from: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ orderBy: vi.fn().mockResolvedValue(mockMutations) }) }),
+          from: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ orderBy: vi.fn().mockImplementation(() => mockQuery) }) }),
         });
 
         const summary = await getDesignerWalletSummary('d1', mockDb as unknown as typeof db);

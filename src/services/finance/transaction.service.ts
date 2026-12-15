@@ -237,7 +237,7 @@ export class TransactionService {
     }
 
     if (transaction.status === 'success' || transaction.status === 'refunded') {
-      return { status: 'ignored', message: 'Already processed or terminal status' };
+      return { status: 'ignored', message: 'Already processed' };
     }
 
     const statusMap: Record<string, PaymentStatus> = {

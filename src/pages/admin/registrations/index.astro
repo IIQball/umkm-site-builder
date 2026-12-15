@@ -61,7 +61,10 @@ try {
       eq(tenantInvitations.invitedBy, user.id),
       eq(users.role, 'tenant'),
       isNull(tenantInvitations.acceptedAt),
-      eq(users.status, 'pending')
+      or(
+        eq(users.status, 'pending'),
+        and(eq(users.status, 'active'), eq(users.emailVerified, false))
+      )
     ))
     .orderBy(desc(tenantInvitations.createdAt));
 
@@ -89,8 +92,8 @@ try {
       client:load 
       invitations={initialInvitations} 
       currentUser={user} 
-      title="Link Registrasi Merchant"
-      description="Buat dan kelola link undangan registrasi khusus untuk merchant binaan Anda."
+      title="Registrasi & Akses Login Merchant"
+      description="Daftarkan merchant baru langsung aktif via nomor HP, atau kelola verifikasi email untuk akses login mandiri."
     />
   </div>
 </DashboardLayout>

@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { ArrowUpRight, Mail, Store, User } from 'lucide-svelte';
+  import { ArrowUpRight, Mail, Phone, Store, User } from 'lucide-svelte';
   import { Card, Table, Badge, Pagination } from '@/components/ui';
   import { formatDate } from '@/lib/utils/format';
 
   export let merchants: Array<{
     id: string;
     name: string | null;
-    email: string;
+    email: string | null;
+    phone?: string | null;
+    emailVerified?: boolean;
     createdAt: string | Date;
     storeName?: string | null;
     storeStatus?: string | null;
@@ -20,7 +22,7 @@
   const tableHeaders = [
     { label: '#', align: 'center' as const, width: '40px' },
     { label: 'Merchant & Toko', align: 'left' as const, width: '30%' },
-    { label: 'Email Merchant', align: 'left' as const, width: '28%' },
+    { label: 'Kontak Merchant', align: 'left' as const, width: '28%' },
     { label: 'Tanggal Daftar', align: 'left' as const, width: '22%' },
     { label: 'Status Setup', align: 'center' as const, width: '20%' },
   ];
@@ -91,11 +93,18 @@
               </div>
             </td>
 
-            <!-- Email Merchant -->
+            <!-- Kontak Merchant -->
             <td class="px-4 py-3.5">
               <div class="flex items-center gap-1.5 text-xs text-secondary font-mono">
-                <Mail size={12} class="text-muted flex-shrink-0" />
-                <span class="truncate max-w-[150px]">{m.email}</span>
+                {#if m.email}
+                  <Mail size={12} class="text-muted flex-shrink-0" />
+                  <span class="truncate max-w-[150px]">{m.email}</span>
+                {:else if m.phone}
+                  <Phone size={12} class="text-muted flex-shrink-0" />
+                  <span class="truncate max-w-[150px]">{m.phone}</span>
+                {:else}
+                  <span class="text-muted italic font-sans">Belum ada kontak</span>
+                {/if}
               </div>
             </td>
 

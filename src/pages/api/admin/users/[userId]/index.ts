@@ -45,8 +45,12 @@ export const DELETE: APIRoute = async (context): Promise<Response> => {
     const { tenantInvitations } = await import('@/db/schema');
     await db.delete(tenantInvitations).where(eq(tenantInvitations.invitedBy, userId));
     
-    if (target.role === 'admin') {
+    if (target.role === 'admin' && target.email) {
       await db.delete(adminWhitelist).where(eq(adminWhitelist.email, target.email));
+    }
+
+    if (target.email) {
+      await db.delete(tenantInvitations).where(eq(tenantInvitations.email, target.email));
     }
     
     await db.delete(users).where(eq(users.id, userId));

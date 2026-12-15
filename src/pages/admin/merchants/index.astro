@@ -4,8 +4,8 @@ import { getAuthenticatedUser, isAuthorizedAdmin } from "@/lib/auth";
 import AdminAssistedStores from "@/components/admin/AdminAssistedStores.svelte";
 import StatCard from "@/components/ui/StatCard.svelte";
 import { db } from "@/lib/db/client";
-import { stores, users, tenantInvitations } from "@/db/schema";
-import { eq, and, isNull, desc, notExists } from "drizzle-orm";
+import { stores, users } from "@/db/schema";
+import { eq, and, isNull, desc } from "drizzle-orm";
 import type { AssistedStoreItem } from "@/types/admin";
 import { getPaginationParams, paginate } from "@/lib/pagination/server";
 import type { PaginatedResult } from "@/types/common";
@@ -36,29 +36,18 @@ let counts = {
 
 try {
   const isSuperadmin = user.role === "superadmin";
-  const unacceptedInvitationSubquery = db
-    .select({ id: tenantInvitations.id })
-    .from(tenantInvitations)
-    .where(
-      and(
-        eq(tenantInvitations.email, users.email),
-        isNull(tenantInvitations.acceptedAt),
-      ),
-    );
 
   const whereCondition = isSuperadmin
     ? and(
         eq(users.role, "tenant"),
         eq(users.status, "active"),
         isNull(users.deletedAt),
-        notExists(unacceptedInvitationSubquery),
       )
     : and(
         eq(users.registeredBy, user.id),
         eq(users.role, "tenant"),
         eq(users.status, "active"),
         isNull(users.deletedAt),
-        notExists(unacceptedInvitationSubquery),
       );
 
   const [countRows, paginatedRes] = await Promise.all([
@@ -83,6 +72,8 @@ try {
           createdAt: users.createdAt,
           tenantName: users.name,
           tenantEmail: users.email,
+          tenantPhone: users.phone,
+          tenantEmailVerified: users.emailVerified,
         })
         .from(users)
         .leftJoin(
@@ -112,14 +103,18 @@ try {
     status: s.status,
     userId: s.userId,
     tenantName: s.tenantName,
-    tenantEmail: s.tenantEmail,
+    tenantEmail: s.tenantEmail ?? null,
+    tenantPhone: s.tenantPhone ?? null,
+    tenantEmailVerified: Boolean(s.tenantEmailVerified),
     createdAt: s.createdAt
       ? s.createdAt.toISOString()
       : new Date().toISOString(),
     owner: {
       id: s.userId,
       name: s.tenantName,
-      email: s.tenantEmail ?? "-",
+      email: s.tenantEmail ?? null,
+      phone: s.tenantPhone ?? null,
+      emailVerified: Boolean(s.tenantEmailVerified),
     },
   }));
 } catch (error) {
@@ -196,7 +191,7 @@ try {
 
     <!-- Interactive Table (matching designer templates style) -->
     <div class="animate-fade-in-up delay-300">
-      <AdminAssistedStores client:load stores={assistedStores} pagination={pagination} />
+      <AdminAssistedStores client:load stores={assistedStores} pagination={pagination} currentUser={user} />
     </div>
   </div>
 </DashboardLayout>

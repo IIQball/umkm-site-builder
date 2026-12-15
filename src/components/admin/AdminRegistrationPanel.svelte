@@ -12,6 +12,7 @@
   export let title = 'Link Registrasi';
   export let description = 'Kelola undangan registrasi.';
 
+  $: isAdminRole = currentUser?.role === 'admin';
   $: targetRoleName = currentUser?.role === 'superadmin' ? 'Admin' : 'Merchant';
 
   let searchQuery = '';
@@ -118,7 +119,7 @@
     <div class="flex items-center justify-start md:justify-end">
       <Button id="btn-create-invitation" variant="primary" size="md" on:click={() => (isAddModalOpen = true)} class="font-bold whitespace-nowrap shadow-md hover:shadow-lg transition-shadow">
         <UserPlus size={18} class="mr-1.5" />
-        <span>Buat Undangan Baru</span>
+        <span>{isAdminRole ? 'Daftarkan Merchant Baru' : 'Buat Undangan Baru'}</span>
       </Button>
     </div>
   </div>
@@ -136,8 +137,14 @@
           <span class="material-symbols-outlined text-lg">link</span>
         </div>
         <div class="min-w-0">
-          <h3 class="text-heading-md text-main font-bold font-heading leading-tight">Daftar Undangan {targetRoleName}</h3>
-          <p class="text-body-sm text-secondary mt-0.5 font-sans">Kelola link registrasi untuk calon {targetRoleName.toLowerCase()} binaan Anda.</p>
+          <h3 class="text-heading-md text-main font-bold font-heading leading-tight">
+            {isAdminRole ? 'Daftar Verifikasi Akses Login Merchant' : `Daftar Undangan ${targetRoleName}`}
+          </h3>
+          <p class="text-body-sm text-secondary mt-0.5 font-sans">
+            {isAdminRole
+              ? 'Pantau tautan verifikasi email bagi merchant yang meminta akses login mandiri.'
+              : `Kelola link registrasi untuk calon ${targetRoleName.toLowerCase()} binaan Anda.`}
+          </p>
         </div>
       </div>
 
@@ -188,9 +195,13 @@
           <FileText size={28} />
         </div>
         <div class="max-w-md mx-auto">
-          <h4 class="text-heading-sm font-bold text-main font-heading">Belum Ada Undangan</h4>
+          <h4 class="text-heading-sm font-bold text-main font-heading">
+            {isAdminRole ? 'Belum Ada Verifikasi Tertunda' : 'Belum Ada Undangan'}
+          </h4>
           <p class="text-xs text-secondary mt-1">
-            Anda belum pernah membuat undangan registrasi. Klik "Buat Undangan" untuk mengirim link pendaftaran ke calon {targetRoleName.toLowerCase()}.
+            {isAdminRole
+              ? 'Belum ada merchant yang menunggu verifikasi email akses login. Untuk mendaftarkan merchant baru, klik "Daftarkan Merchant Baru".'
+              : `Anda belum pernah membuat undangan registrasi. Klik "Buat Undangan Baru" untuk mengirim link pendaftaran ke calon ${targetRoleName.toLowerCase()}.`}
           </p>
         </div>
       </div>

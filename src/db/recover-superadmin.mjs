@@ -1,15 +1,17 @@
-import { SQL } from 'bun';
 import { createHash } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import { z } from 'zod';
 
-class RecoveryError extends Error {}
+class RecoveryError extends Error { }
 
 async function recover() {
+  const bunSpecifier = 'bun';
+  const bunMod = globalThis.Bun ?? (await import(bunSpecifier));
+  const SQL = bunMod.SQL;
   const url = URL.parse(process.env.RECOVERY_DATABASE_URL?.trim() ?? '');
   if (!url || !['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname ||
-      !url.username || !url.password || url.pathname.length < 2 ||
-      url.hostname.split('.')[0].endsWith('-pooler')) {
+    !url.username || !url.password || url.pathname.length < 2 ||
+    url.hostname.split('.')[0].endsWith('-pooler')) {
     throw new RecoveryError('Set RECOVERY_DATABASE_URL to the direct PostgreSQL URL.');
   }
   const operation = process.argv.slice(2).join(' ');
@@ -43,11 +45,14 @@ async function recover() {
       const admins = await tx`SELECT id, email, status, deleted_at, email_verified FROM users WHERE role = 'superadmin'`;
       if (admins.length !== 1) throw new RecoveryError(`Expected exactly one superadmin; found ${admins.length}. No changes made.`);
       const admin = admins[0];
+      if (!admin.email) {
+        throw new RecoveryError('The sole superadmin is not an active, verified, whitelisted account with exactly one valid credential. No changes made.');
+      }
       const whitelist = await tx`SELECT role FROM admin_whitelist WHERE email = ${admin.email}`;
       const credentials = await tx`SELECT id, account_id, (password IS NOT NULL AND password <> '') AS has_password FROM accounts WHERE user_id = ${admin.id} AND provider_id = 'credential'`;
       if (admin.status !== 'active' || admin.deleted_at || !admin.email_verified ||
-          whitelist.length !== 1 || whitelist[0].role !== 'superadmin' ||
-          credentials.length !== 1 || credentials[0].account_id !== admin.id || !credentials[0].has_password) {
+        whitelist.length !== 1 || whitelist[0].role !== 'superadmin' ||
+        credentials.length !== 1 || credentials[0].account_id !== admin.id || !credentials[0].has_password) {
         throw new RecoveryError('The sole superadmin is not an active, verified, whitelisted account with exactly one valid credential. No changes made.');
       }
       const fingerprint = createHash('sha256').update(admin.id).digest('hex');

@@ -13,7 +13,9 @@
   export let allTenants: Array<{
     id: string;
     name: string | null;
-    email: string;
+    email: string | null;
+    phone?: string | null;
+    emailVerified?: boolean;
     createdAt: string | Date;
     storeId?: string | null;
     storeName?: string | null;

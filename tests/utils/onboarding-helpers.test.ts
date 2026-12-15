@@ -48,13 +48,27 @@ describe('onboarding helpers', () => {
     expect(res.errors.googleMapsUrl).toBeDefined();
   });
 
-  it('rejects missing region data', () => {
+  it('accepts optional WhatsApp number and region/address when empty', () => {
     const res = validateStoreInfo({
       ...validData,
-      regionData: { ...validData.regionData, district: '' },
+      waNumber: '',
+      address: '',
+      regionData: {
+        ...validData.regionData,
+        district: '',
+        subDistrict: '',
+        hamlet: '',
+        street: '',
+      },
     });
+    expect(res.isValid).toBe(true);
+    expect(Object.keys(res.errors).length).toBe(0);
+  });
+
+  it('rejects empty Google Maps URL', () => {
+    const res = validateStoreInfo({ ...validData, googleMapsUrl: '' });
     expect(res.isValid).toBe(false);
-    expect(res.errors.district).toBeDefined();
+    expect(res.errors.googleMapsUrl).toBeDefined();
   });
 
   it('provides default wa checkout template', () => {

@@ -95,8 +95,12 @@
     if (regionData.hamlet?.trim()) parts.push(`Dusun ${regionData.hamlet.trim()}`);
     if (regionData.subDistrict?.trim()) parts.push(`Kel./Desa ${regionData.subDistrict.trim()}`);
     if (regionData.district?.trim()) parts.push(`Kec. ${regionData.district.trim()}`);
-    parts.push('Kab. Banyuwangi, Jawa Timur');
-    address = parts.join(', ');
+    if (parts.length > 0) {
+      parts.push('Kab. Banyuwangi, Jawa Timur');
+      address = parts.join(', ');
+    } else {
+      address = '';
+    }
   }
 </script>
 
@@ -104,13 +108,13 @@
   <div class="flex items-center gap-2 border-b border-light pb-2">
     <MapPin size={15} class="text-primary" />
     <span class="text-label-caps text-muted">Wilayah & Alamat Toko</span>
-    <span class="text-xs text-error font-bold uppercase">*Wajib</span>
+    <span class="text-xs text-muted font-medium">(Opsional)</span>
   </div>
 
   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
     <!-- Provinsi (Disabled) -->
     <div class="form-control w-full">
-      <label for="reg-province" class="block text-label-caps text-muted mb-1.5 flex items-center gap-1.5">
+      <label for="reg-province" class="text-label-caps text-muted mb-1.5 flex items-center gap-1.5">
         <MapPin size={12} class="text-primary" /> Provinsi
       </label>
       <button
@@ -128,7 +132,7 @@
 
     <!-- Kabupaten (Disabled) -->
     <div class="form-control w-full">
-      <label for="reg-city" class="block text-label-caps text-muted mb-1.5 flex items-center gap-1.5">
+      <label for="reg-city" class="text-label-caps text-muted mb-1.5 flex items-center gap-1.5">
         <Building2 size={12} class="text-primary" /> Kabupaten / Kota
       </label>
       <button
@@ -146,8 +150,8 @@
 
     <!-- Kecamatan -->
     <div class="form-control w-full relative">
-      <label for="reg-district-btn" class="block text-label-caps text-muted mb-1.5 flex items-center gap-1.5">
-        <Landmark size={12} class="text-primary" /> Kecamatan <span class="text-error">*</span>
+      <label for="reg-district-btn" class="text-label-caps text-muted mb-1.5 flex items-center gap-1.5">
+        <Landmark size={12} class="text-primary" /> Kecamatan
       </label>
       <button
         id="reg-district-btn"
@@ -201,7 +205,7 @@
     <div class="form-control w-full relative">
       <div class="flex items-center justify-between mb-1.5">
         <label for="reg-subdistrict-btn" class="text-label-caps text-muted flex items-center gap-1.5">
-          <MapIcon size={12} class="text-primary" /> Kelurahan / Desa <span class="text-error">*</span>
+          <MapIcon size={12} class="text-primary" /> Kelurahan / Desa
         </label>
         {#if !regionData.district}
           <span class="text-xs font-bold text-warning bg-warning/10 px-1.5 py-0.5 rounded border border-warning/20 flex items-center gap-1">
@@ -259,8 +263,8 @@
 
     <!-- Dusun / Lingkungan -->
     <div class="form-control w-full">
-      <label for="reg-hamlet" class="block text-label-caps text-muted mb-1.5 flex items-center gap-1.5">
-        <Milestone size={12} class="text-primary" /> Dusun / Lingkungan <span class="text-error">*</span>
+      <label for="reg-hamlet" class="block text-label-caps text-muted mb-1.5 items-center gap-1.5">
+        <Milestone size={12} class="text-primary" /> Dusun / Lingkungan
       </label>
       <input
         id="reg-hamlet"
@@ -276,8 +280,8 @@
 
     <!-- Detail Jalan & RT/RW -->
     <div class="form-control w-full">
-      <label for="reg-street" class="block text-label-caps text-muted mb-1.5 flex items-center gap-1.5">
-        <Home size={12} class="text-primary" /> Detail Jalan & RT/RW <span class="text-error">*</span>
+      <label for="reg-street" class="block text-label-caps text-muted mb-1.5 items-center gap-1.5">
+        <Home size={12} class="text-primary" /> Detail Jalan & RT/RW
       </label>
       <input id="reg-street" type="text" bind:value={regionData.street} placeholder="Contoh: Jl. Gajah Mada No. 12, RT 01 / RW 02" class="w-full h-10 px-4 bg-nested text-main border rounded-xl font-sans text-sm transition-all duration-150 placeholder:italic placeholder:text-light-muted placeholder:opacity-80 focus:outline-none focus:bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 {errors.street ? 'border-error' : 'border-light'}" />
       {#if errors.street}

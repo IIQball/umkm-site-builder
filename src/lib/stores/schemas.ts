@@ -21,6 +21,15 @@ const optionalWaNumberField = z
   .optional()
   .default('');
 
+const settingsWaNumberField = z
+  .string()
+  .trim()
+  .refine(
+    (val) => val === '' || /^628[0-9]{7,12}$/.test(val),
+    'Nomor WhatsApp tidak valid. Gunakan format 628...'
+  )
+  .optional();
+
 export const OnboardStoreInput = z.object({
   subdomain: subdomainField,
   name: z.string().min(3, 'Nama toko minimal 3 karakter').max(100, 'Nama toko maksimal 100 karakter'),
@@ -36,7 +45,7 @@ export const OnboardStoreInput = z.object({
 
 export const StoreSettingsInput = z.object({
   name: z.string().min(3, 'Nama toko minimal 3 karakter').max(100, 'Nama toko maksimal 100 karakter'),
-  waNumber: optionalWaNumberField,
+  waNumber: settingsWaNumberField,
   googleMapsUrl: z.string().url('URL Google Maps tidak valid').optional().or(z.literal('')),
   address: z.string().optional(),
   categoryId: z.string().optional(),

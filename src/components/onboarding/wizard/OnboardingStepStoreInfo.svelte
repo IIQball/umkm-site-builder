@@ -42,12 +42,7 @@
   $: isFormIncomplete =
     !storeName.trim() ||
     !categoryId ||
-    !waNumber.trim() ||
-    !googleMapsUrl.trim() ||
-    !regionData.district ||
-    !regionData.subDistrict ||
-    !regionData.hamlet.trim() ||
-    !regionData.street.trim();
+    !googleMapsUrl.trim();
 </script>
 
 <div class="flex flex-col gap-6 animate-in fade-in slide-in-from-right-4 duration-300">
@@ -91,15 +86,14 @@
       }}
     />
 
-    <!-- Nomor WhatsApp -->
+    <!-- Nomor WhatsApp (Opsional) -->
     <Input
       id="wa-number"
       type="tel"
-      label="Nomor WhatsApp"
-      required
+      label="Nomor WhatsApp (Opsional)"
       bind:value={waNumber}
       placeholder="Contoh: 6281234567890"
-      helper="Gunakan format 628... (tanpa + atau 0 di depan)"
+      helper="Opsional. Jika diisi, gunakan format 628... (tanpa + atau 0 di depan)"
       error={formErrors.waNumber ?? ''}
       fullWidth
     >

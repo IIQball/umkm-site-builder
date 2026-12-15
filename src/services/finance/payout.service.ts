@@ -49,7 +49,7 @@ async function notifyFailure(params: NotifyFailureParams): Promise<void> {
     const admins = await db
       .select({ id: users.id, role: users.role })
       .from(users)
-      .where(inArray(users.role, ['superadmin', 'admin']));
+      .where(inArray(users.role, ['superadmin', 'admin'] as const));
 
     for (const admin of admins) {
       if (admin?.id && !recipients.has(admin.id)) {
@@ -62,10 +62,10 @@ async function notifyFailure(params: NotifyFailureParams): Promise<void> {
     const rows = Array.from(recipients.entries()).map(([userId, recipientType]) => ({
       id: `notif_po_fail_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       userId,
-      type: 'template_reviewed',
-      title: recipientType === 'owner' ? 'Dana Gagal Dicairkan' : 'Pencairan Dana Gagal - Perbaiki Nomor Rekening',
+      type: 'template_reviewed' as const,
+      title: recipientType === 'designer' ? 'Dana Gagal Dicairkan' : 'Pencairan Dana Gagal - Perbaiki Nomor Rekening',
       message:
-        recipientType === 'owner'
+        recipientType === 'designer'
           ? `Pencairan dana (${params.payoutId}) gagal: ${params.reason} Saldo Anda telah dikembalikan. Silakan perbarui nomor rekening di halaman Dompet.`
           : `Pencairan dana (${params.payoutId}) gagal: ${params.reason} Saldo telah dikembalikan ke dompet pengguna terkait.`,
       isRead: false,
@@ -114,7 +114,7 @@ export async function createXenditDisbursement(payoutRequestId: string): Promise
       externalId: payout.id,
       amount: payout.amount,
       bankCode: bankAcc.bankCode || bankAcc.bankName,
-      accountHolderName: bankAcc.accountHolder || bankAcc.holderName,
+      accountHolderName: bankAcc.accountHolder,
       accountNumber: bankAcc.accountNumber,
       description: `Penarikan Dana Desainer - ${payout.id}`,
     });
@@ -124,7 +124,7 @@ export async function createXenditDisbursement(payoutRequestId: string): Promise
       .set({
         xenditPayoutId: result.id,
         gatewayReference: result.externalId || payout.id,
-        status: 'processing',
+        status: 'processing' as PayoutStatus,
         updatedAt: new Date(),
       })
       .where(eq(payoutRequests.id, payout.id));
@@ -141,7 +141,7 @@ export async function createXenditDisbursement(payoutRequestId: string): Promise
       .update(payoutRequests)
       .set({
         gatewayMessage: errorMessage,
-        status: 'rejected',
+        status: 'rejected' as PayoutStatus,
         updatedAt: new Date(),
       })
       .where(eq(payoutRequests.id, payout.id));
@@ -203,10 +203,10 @@ export async function processDisbursementWebhook(payload: {
     const currentStatus = (payout.status || '').toLowerCase();
 
     // Stale success after rejected is ignored
-    if (isCompleted && (currentStatus === 'rejected' || currentStatus === 'reversed')) {
+    if (isCompleted && currentStatus === 'rejected') {
       return {
         status: 'ignored',
-        message: `Ignoring completed/success webhook because payout is already ${currentStatus}`,
+        message: `Ignoring completed/success webhook because payout is already rejected`,
       };
     }
 
@@ -218,15 +218,15 @@ export async function processDisbursementWebhook(payload: {
       };
     }
 
-    // Already rejected/reversed is idempotent (no-op failure)
-    if (isFailedOrRejected && (currentStatus === 'rejected' || currentStatus === 'reversed')) {
+    // Already rejected is idempotent (no-op failure)
+    if (isFailedOrRejected && currentStatus === 'rejected') {
       return {
         status: 'rejected',
-        message: 'Payout request already rejected or reversed',
+        message: 'Payout request already rejected',
       };
     }
 
-    // Valid reversal / failure after completed still works
+    // Valid reversal from completed only
     if (isFailedOrRejected && currentStatus === 'completed') {
       const failureCode = payload.failure_code || payload.failureCode;
       const reason = formatPayoutFailureMessage(failureCode, payload.failure_message);
@@ -235,15 +235,16 @@ export async function processDisbursementWebhook(payload: {
       const updateOp = client
         .update(payoutRequests)
         .set({
-          status: 'reversed' as PayoutStatus,
+          status: 'rejected' as PayoutStatus,
           gatewayMessage: reason,
           updatedAt: new Date(),
         })
         .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, 'completed')));
 
-      let updatedRecord: any = null;
-      if (typeof (updateOp as any).returning === 'function') {
-        const res = await (updateOp as any).returning();
+      let updatedRecord: unknown = null;
+      const opAny = updateOp as unknown as { returning?: () => Promise<unknown[]> };
+      if (typeof opAny.returning === 'function') {
+        const res = await opAny.returning();
         updatedRecord = res && res[0];
       } else {
         await updateOp;
@@ -262,7 +263,7 @@ export async function processDisbursementWebhook(payload: {
         await creditWallet({
           designerId: ownerUserId,
           amount: Number(payout.amount),
-          description: `Pengembalian Dana Pencairan Gagal/Reversed (${payout.id})`,
+          description: `Pengembalian Dana Pencairan Reversed (${payout.id})`,
           referenceId: payout.id,
           tx: client,
         });
@@ -279,12 +280,12 @@ export async function processDisbursementWebhook(payload: {
       }
 
       return {
-        status: 'reversed',
-        message: 'Payout reversed and funds successfully refunded',
+        status: 'rejected',
+        message: 'Payout reversed from completed and funds successfully refunded',
       };
     }
 
-    // Normal processing for transition to completed
+    // Normal processing transition completed
     if (isCompleted) {
       const updateOp = client
         .update(payoutRequests)
@@ -294,9 +295,10 @@ export async function processDisbursementWebhook(payload: {
         })
         .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, payout.status)));
 
-      let updatedRecord: any = null;
-      if (typeof (updateOp as any).returning === 'function') {
-        const res = await (updateOp as any).returning();
+      let updatedRecord: unknown = null;
+      const opAny = updateOp as unknown as { returning?: () => Promise<unknown[]> };
+      if (typeof opAny.returning === 'function') {
+        const res = await opAny.returning();
         updatedRecord = res && res[0];
       } else {
         await updateOp;
@@ -332,9 +334,10 @@ export async function processDisbursementWebhook(payload: {
         })
         .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, payout.status)));
 
-      let updatedRecord: any = null;
-      if (typeof (updateOp as any).returning === 'function') {
-        const res = await (updateOp as any).returning();
+      let updatedRecord: unknown = null;
+      const opAny = updateOp as unknown as { returning?: () => Promise<unknown[]> };
+      if (typeof opAny.returning === 'function') {
+        const res = await opAny.returning();
         updatedRecord = res && res[0];
       } else {
         await updateOp;

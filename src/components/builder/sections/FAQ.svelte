@@ -122,6 +122,7 @@
           {csDesc}
           {csButtonText}
           elementOrder={effectiveOrder}
+          {isLiveStorefront}
         />
       {:else if activePreset === 'grid_2_col_cards'}
         <FaqGridCards {sectionId} faqs={visibleFaqs} {nodeStyles} />

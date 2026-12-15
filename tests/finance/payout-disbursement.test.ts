@@ -214,5 +214,49 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
 
       expect(res.status).toBe('rejected');
     });
+
+    it('handles gateway timeout gracefully without marking rejected immediately', async () => {
+      mockSelect.mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([
+              {
+                id: 'po_123',
+                amount: 100000,
+                bankAccountId: 'ba_123',
+                status: 'processing',
+                userId: 'user_123',
+              },
+            ]),
+          }),
+        }),
+      });
+
+      mockSelect.mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([
+              {
+                id: 'ba_123',
+                bankName: 'BCA',
+                accountNumber: '1234567',
+                accountHolder: 'John Doe',
+              },
+            ]),
+          }),
+        }),
+      });
+
+      mockCreateDisbursement.mockRejectedValueOnce(new Error('ETIMEDOUT connection failed'));
+
+      mockUpdate.mockReturnValueOnce({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([]),
+        }),
+      });
+
+      await expect(createXenditDisbursement('po_123')).rejects.toThrow('ETIMEDOUT');
+      expect(mockUpdate).toHaveBeenCalled();
+    });
   });
 });

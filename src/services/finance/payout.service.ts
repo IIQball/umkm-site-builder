@@ -124,10 +124,9 @@ export async function createXenditDisbursement(payoutRequestId: string): Promise
       .set({
         xenditPayoutId: result.id,
         gatewayReference: result.externalId || payout.id,
-        status: 'processing' as PayoutStatus,
         updatedAt: new Date(),
       })
-      .where(eq(payoutRequests.id, payout.id));
+      .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, 'processing')));
 
     if (result.id) {
       await db
@@ -137,14 +136,49 @@ export async function createXenditDisbursement(payoutRequestId: string): Promise
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown Xendit error';
-    await db
-      .update(payoutRequests)
-      .set({
-        gatewayMessage: errorMessage,
-        status: 'rejected' as PayoutStatus,
-        updatedAt: new Date(),
-      })
-      .where(eq(payoutRequests.id, payout.id));
+    const ownerUserId = payout.userId;
+    const isTimeoutOrUnknown = /timeout|network|socket|conn|econn|ETIMEDOUT|ECONNRESET/i.test(errorMessage);
+
+    if (!isTimeoutOrUnknown) {
+      await withTransaction(async (tx) => {
+        const [updated] = await tx
+          .update(payoutRequests)
+          .set({
+            gatewayMessage: errorMessage,
+            status: 'rejected' as PayoutStatus,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, 'processing')))
+          .returning();
+
+        if (updated) {
+          if (ownerUserId) {
+            await creditWallet({
+              designerId: ownerUserId,
+              amount: Number(payout.amount),
+              description: `Pengembalian Dana Pencairan Gagal (${payout.id})`,
+              referenceId: payout.id,
+              tx,
+            });
+          }
+          await notifyFailure({
+            ownerUserId,
+            payoutId: payout.id,
+            amount: Number(payout.amount),
+            reason: formatPayoutFailureMessage('REJECTED_BY_CHANNEL', errorMessage),
+            failureCode: 'REJECTED_BY_CHANNEL',
+          });
+        }
+      });
+    } else {
+      await db
+        .update(payoutRequests)
+        .set({
+          gatewayMessage: `Pending/Unknown Gateway Outcome: ${errorMessage}`,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, 'processing')));
+    }
 
     if (error instanceof AppError) {
       throw error;

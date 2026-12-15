@@ -13,6 +13,7 @@
   export let activeNodeId: string | null = null;
   export let selectNode: (e: MouseEvent | KeyboardEvent, key: string) => void = () => {};
   export let nodeStyles: Record<string, Record<string, string>> = {};
+  export let isLiveStorefront: boolean = false;
   export let elementOrder: string[] = ['footer_socials', 'footer_copyright'];
 
   $: styleSocials = resolveFooterNodeStyle('footer_socials', nodeStyles);
@@ -76,7 +77,7 @@
         {#each effectiveSocialLinks as item}
           {@const info = getPlatformInfo(item.platform)}
           <a
-            href={item.platform === 'whatsapp' ? (item.url || whatsappLink) : item.url}
+            href={item.platform === 'whatsapp' ? (isLiveStorefront ? whatsappLink : (item.url || whatsappLink)) : item.url}
             target="_blank"
             rel="noreferrer"
             style="background-color: var(--theme-surface, var(--color-card-base)); border-color: var(--color-border);"

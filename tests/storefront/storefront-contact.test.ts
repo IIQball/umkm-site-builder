@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeWhatsAppNumber, getEffectiveWhatsAppNumber, isValidWhatsAppNumber, generateWhatsAppLink } from '@/lib/whatsapp';
+import { normalizeWhatsAppNumber, isValidWhatsAppNumber, generateWhatsAppLink } from '@/lib/whatsapp';
 import { OnboardStoreInput, StoreSettingsInput } from '@/lib/stores/schemas';
 
 describe('Storefront Contact & WhatsApp Safety & Recipient Regression Coverage', () => {

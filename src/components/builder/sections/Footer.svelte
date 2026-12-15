@@ -245,6 +245,7 @@
         activeNodeId={currentActiveNodeId}
         selectNode={handleSelectNode}
         elementOrder={effectiveOrder}
+        {isLiveStorefront}
       />
     {:else if activePreset === 'boxed_card_footer'}
       <FooterBoxedCard

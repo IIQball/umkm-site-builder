@@ -30,6 +30,7 @@
   export let sectionId: string = '';
   export let isActive: boolean = false;
   export let layoutPreset: string = 'fullwidth_map';
+  export let isLiveStorefront: boolean = false;
   export let store: {
     googleMapsUrl?: string;
     googleMapsEmbedUrl?: string;
@@ -89,7 +90,7 @@
   })();
 
   $: directMapsUrl = buildDirectMapsUrl(effectiveGoogleMapsUrl || effectiveAddress, lat, lng);
-  $: whatsappUrl = buildWhatsAppHelpLink(rawWaNumber);
+  $: whatsappUrl = buildWhatsAppHelpLink(rawWaNumber, undefined, isLiveStorefront);
   $: effectiveOrder = getEffectiveMapsElementOrder(activePreset, props?.elementOrder, branchMode);
   $: showHeader =
     activePreset !== 'compact_boxed' &&

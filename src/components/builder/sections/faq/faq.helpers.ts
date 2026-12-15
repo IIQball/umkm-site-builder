@@ -1,5 +1,5 @@
 import type { FAQItem } from '@/types';
-import { getEffectiveWhatsAppNumber, generateWhatsAppLink } from '@/lib/whatsapp';
+import { getEffectiveWhatsAppNumber, generateWhatsAppLink, isValidWhatsAppNumber } from '@/lib/whatsapp';
 
 export const DEFAULT_FAQS: (FAQItem & { category?: string; iconName?: string })[] = [
   {
@@ -46,7 +46,10 @@ export const DEFAULT_FAQS: (FAQItem & { category?: string; iconName?: string })[
   },
 ];
 
-export function buildWhatsAppHelpLink(wa?: string, message?: string): string {
+export function buildWhatsAppHelpLink(wa?: string, message?: string, isLiveStorefront?: boolean): string {
+  if (isLiveStorefront && (!wa || !isValidWhatsAppNumber(wa))) {
+    return '#';
+  }
   const cleanWa = getEffectiveWhatsAppNumber(wa);
   const text = message || 'Halo admin, saya ingin bertanya seputar produk/layanan toko.';
   return generateWhatsAppLink(cleanWa, text);

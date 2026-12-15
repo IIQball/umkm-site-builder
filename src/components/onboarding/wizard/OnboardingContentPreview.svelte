@@ -151,7 +151,7 @@
               categories={categories.map((c) => ({ id: c.id, name: c.name, slug: c.id }))}
               isOpen={true}
               viewModeOverride={previewViewMode}
-              isPreview={true}
+              isLiveStorefront={false}
             />
           </div>
         </div>

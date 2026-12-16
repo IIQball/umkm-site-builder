@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, setContext } from 'svelte';
   import type { TemplateConfig, TemplateSection } from '@/schemas';
   import type { ProductItem } from '@/types';
   import SectionRenderer from '@/components/builder/registry/SectionRenderer.svelte';
+  import { PRESET_REGISTRY_CTX, type PresetComponentMap } from '@/components/builder/sections/presetLoader';
   import { editorStore, canvasStore } from '@/components/builder/stores/editorStore';
   import StoreStatusBanner from './StoreStatusBanner.svelte';
   import { isValidWhatsAppNumber } from '@/lib/whatsapp';
@@ -16,6 +17,9 @@
   export let isOpen: boolean = true;
   export let viewModeOverride: 'desktop' | 'tablet' | 'mobile' | undefined = undefined;
   export let isLiveStorefront: boolean = false;
+  export let preloadedPresets: PresetComponentMap = {};
+
+  setContext(PRESET_REGISTRY_CTX, preloadedPresets);
 
   if (viewModeOverride) {
     canvasStore.setViewMode(viewModeOverride);

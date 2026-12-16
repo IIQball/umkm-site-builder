@@ -19,8 +19,8 @@ if (subdomain) {
   if (!storefrontData) {
     return new Response(null, { status: 404, statusText: "Store Not Found or Inactive" });
   }
-  Astro.response.headers.set("Cache-Control", "public, max-age=0, must-revalidate, s-maxage=60");
-  Astro.response.headers.set("Surrogate-Control", "public, max-age=60");
+  Astro.response.headers.set("Cache-Control", "public, max-age=0, must-revalidate, s-maxage=300");
+  Astro.response.headers.set("Surrogate-Control", "public, max-age=300");
   Astro.response.headers.set("Surrogate-Key", `store-${storefrontData.safeStore.id}`);
   StorefrontHome = (await import("@/components/storefront/StorefrontHome.astro")).default;
 } else {

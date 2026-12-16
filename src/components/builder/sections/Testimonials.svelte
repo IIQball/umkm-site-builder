@@ -3,14 +3,7 @@
   import './testimonials/testimonials.css';
   import { DEFAULT_TESTIMONIALS } from './testimonials/testimonials.helpers';
   import TestimonialsHeader from './testimonials/TestimonialsHeader.svelte';
-  import TestimonialsMasonryGrid from './testimonials/TestimonialsMasonryGrid.svelte';
-  import TestimonialsSpotlight from './testimonials/TestimonialsSpotlight.svelte';
-  import TestimonialsChatBubble from './testimonials/TestimonialsChatBubble.svelte';
-  import TestimonialsMarquee from './testimonials/TestimonialsMarquee.svelte';
-  import TestimonialsSocialCards from './testimonials/TestimonialsSocialCards.svelte';
-  import TestimonialsSideBySide from './testimonials/TestimonialsSideBySide.svelte';
-  import TestimonialsSplitStats from './testimonials/TestimonialsSplitStats.svelte';
-  import TestimonialsCarouselSlider from './testimonials/TestimonialsCarouselSlider.svelte';
+  import { createSectionPresetStore } from './presetLoader';
 
   import {
     getEffectiveTestimonialsElementOrder,
@@ -56,6 +49,9 @@
     getSlotOrder('testi_stats'),
     getSlotOrder('testi_slider_track')
   );
+
+  const presetStore = createSectionPresetStore('testimonials', layoutPreset || (props?.layoutPreset as string) || (styles?.layoutPreset as string) || 'masonry_grid');
+  $: presetStore.sync(activePreset);
 </script>
 
 <div
@@ -77,23 +73,8 @@
   </div>
 
   <div style="order: {gridOrder};" class="w-full">
-    {#if activePreset === 'single_spotlight'}
-      <TestimonialsSpotlight {sectionId} {testimonials} {nodeStyles} />
-    {:else if activePreset === 'chat_bubble_flow'}
-      <TestimonialsChatBubble {sectionId} {testimonials} {nodeStyles} />
-    {:else if activePreset === 'infinite_marquee_scroll'}
-      <TestimonialsMarquee {sectionId} {testimonials} {nodeStyles} />
-    {:else if activePreset === 'social_post_cards'}
-      <TestimonialsSocialCards {sectionId} {testimonials} {nodeStyles} />
-    {:else if activePreset === 'side_by_side_3_cards'}
-      <TestimonialsSideBySide {sectionId} {testimonials} {nodeStyles} />
-    {:else if activePreset === 'split_rating_stats'}
-      <TestimonialsSplitStats {sectionId} {testimonials} {nodeStyles} />
-    {:else if activePreset === 'carousel_slider'}
-      <TestimonialsCarouselSlider {sectionId} {testimonials} {nodeStyles} />
-    {:else}
-      <!-- Default: masonry_grid -->
-      <TestimonialsMasonryGrid {sectionId} {testimonials} {nodeStyles} />
+    {#if $presetStore}
+      <svelte:component this={$presetStore} {sectionId} {testimonials} {nodeStyles} />
     {/if}
   </div>
 </div>

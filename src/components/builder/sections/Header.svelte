@@ -3,19 +3,12 @@
   import AnnouncementBar from './header/AnnouncementBar.svelte';
   import HeaderLogo from './header/HeaderLogo.svelte';
   import HeaderNav from './header/HeaderNav.svelte';
-  import HeaderDefaultSplit from './header/HeaderDefaultSplit.svelte';
-  import HeaderSplitNavCenteredLogo from './header/HeaderSplitNavCenteredLogo.svelte';
-  import HeaderPillIsland from './header/HeaderPillIsland.svelte';
-  import HeaderCommandSearch from './header/HeaderCommandSearch.svelte';
-  import HeaderMegaMenu from './header/HeaderMegaMenu.svelte';
   import HeaderMobileDrawer from './header/HeaderMobileDrawer.svelte';
-  import HeaderDeliveryOrder from './header/HeaderDeliveryOrder.svelte';
-  import HeaderStoreBadge from './header/HeaderStoreBadge.svelte';
-  import HeaderPromoCountdown from './header/HeaderPromoCountdown.svelte';
   import TemplateThemeToggle from './header/TemplateThemeToggle.svelte';
   import { Clock, MapPin, Menu, X } from 'lucide-svelte';
   import { canvasStore } from '../stores/editorStore';
   import { generateWhatsAppLink } from '@/lib/whatsapp';
+  import { createSectionPresetStore } from './presetLoader';
   import {
     getDefaultHeaderRowOrder,
     getEffectiveHeaderNavbarOrder,
@@ -91,6 +84,57 @@
       isMobileMenuOpen = false;
     }
   };
+
+  const presetStore = createSectionPresetStore('header_announcement', layoutPreset || (props?.layoutPreset as string) || (styles?.layoutPreset as string) || 'default_split');
+  $: presetStore.sync(activePreset);
+
+  $: headerPresetProps = (() => {
+    const shared = {
+      props: safeProps,
+      sectionId,
+      isActive: isHeaderActive,
+      navbarOrder,
+      waNumber,
+      ctaText,
+      onToggleMobileMenu: toggleMobileMenu,
+      isMobileMenuOpen,
+    };
+    switch (activePreset) {
+      case 'delivery_order_cta':
+      case 'promo_countdown_banner':
+        return { ...shared, hasAnnouncementRow, announcementBarOrder, navbarContainerOrder };
+      case 'split_nav_centered_logo':
+        return {
+          props: safeProps,
+          sectionId,
+          isActive: isHeaderActive,
+          navbarOrder,
+          navLinks,
+          waUrl,
+          ctaText,
+          onToggleMobileMenu: toggleMobileMenu,
+          isMobileMenuOpen,
+        };
+      case 'mega_menu_dropdown':
+        return { ...shared, categories };
+      case 'floating_pill_island':
+      case 'store_badge_highlight':
+      case 'command_search_bar':
+        return shared;
+      default:
+        return {
+          props: safeProps,
+          sectionId,
+          isActive: isHeaderActive,
+          activePreset,
+          navbarOrder,
+          waUrl,
+          ctaText,
+          onToggleMobileMenu: toggleMobileMenu,
+          isMobileMenuOpen,
+        };
+    }
+  })();
 </script>
 
 <svelte:window on:click={handleClickOutside} on:keydown={handleKeydown} />
@@ -141,72 +185,7 @@
   {/if}
 
   <!-- Header Nav Layout Variants -->
-  {#if activePreset === 'floating_pill_island'}
-    <div style="order: {navbarContainerOrder};" class="w-full relative z-50">
-      <HeaderPillIsland
-        props={safeProps} {sectionId} isActive={isHeaderActive} {navbarOrder}
-        {waNumber} {ctaText} onToggleMobileMenu={toggleMobileMenu}
-        {isMobileMenuOpen}
-      />
-    </div>
-
-  {:else if activePreset === 'delivery_order_cta'}
-    <div style="order: {navbarContainerOrder};" class="w-full relative z-50">
-      <HeaderDeliveryOrder
-        props={safeProps} {sectionId} isActive={isHeaderActive} {hasAnnouncementRow}
-        {announcementBarOrder} {navbarContainerOrder} {navbarOrder}
-        {waNumber} {ctaText} onToggleMobileMenu={toggleMobileMenu}
-        {isMobileMenuOpen}
-      />
-    </div>
-
-  {:else if activePreset === 'store_badge_highlight'}
-    <div style="order: {navbarContainerOrder};" class="w-full relative z-50">
-      <HeaderStoreBadge
-        props={safeProps} {sectionId} isActive={isHeaderActive} {navbarOrder}
-        {waNumber} {ctaText} onToggleMobileMenu={toggleMobileMenu}
-        {isMobileMenuOpen}
-      />
-    </div>
-
-  {:else if activePreset === 'promo_countdown_banner'}
-    <div style="order: {navbarContainerOrder};" class="w-full relative z-50">
-      <HeaderPromoCountdown
-        props={safeProps} {sectionId} isActive={isHeaderActive} {hasAnnouncementRow}
-        {announcementBarOrder} {navbarContainerOrder} {navbarOrder}
-        {waNumber} {ctaText} onToggleMobileMenu={toggleMobileMenu}
-        {isMobileMenuOpen}
-      />
-    </div>
-
-  {:else if activePreset === 'split_nav_centered_logo'}
-    <div style="order: {navbarContainerOrder};" class="w-full relative z-50">
-      <HeaderSplitNavCenteredLogo
-        props={safeProps} {sectionId} isActive={isHeaderActive} {navbarOrder}
-        {navLinks} {waUrl} {ctaText} onToggleMobileMenu={toggleMobileMenu}
-        {isMobileMenuOpen}
-      />
-    </div>
-
-  {:else if activePreset === 'command_search_bar'}
-    <div style="order: {navbarContainerOrder};" class="w-full relative z-50">
-      <HeaderCommandSearch
-        props={safeProps} {sectionId} isActive={isHeaderActive} {navbarOrder}
-        {waNumber} {ctaText} onToggleMobileMenu={toggleMobileMenu}
-        {isMobileMenuOpen}
-      />
-    </div>
-
-  {:else if activePreset === 'mega_menu_dropdown'}
-    <div style="order: {navbarContainerOrder};" class="w-full relative z-50">
-      <HeaderMegaMenu
-        props={safeProps} {sectionId} isActive={isHeaderActive} {navbarOrder}
-        {waNumber} {ctaText} {categories} onToggleMobileMenu={toggleMobileMenu}
-        {isMobileMenuOpen}
-      />
-    </div>
-
-  {:else if activePreset === 'centered_stacked'}
+  {#if activePreset === 'centered_stacked'}
     {#if isDesktop}
       <!-- Desktop Stacked (Logo vs Nav Links in custom order) -->
       <div
@@ -269,14 +248,9 @@
       </div>
     {/if}
 
-  {:else}
-    <!-- Default Split, Compact Inline, Transparent Glass, Top Contact Bar Main Navbar -->
+  {:else if $presetStore}
     <div style="order: {navbarContainerOrder};" class="w-full relative z-50">
-      <HeaderDefaultSplit
-        props={safeProps} {sectionId} isActive={isHeaderActive} {activePreset}
-        {navbarOrder} {waUrl} {ctaText} onToggleMobileMenu={toggleMobileMenu}
-        {isMobileMenuOpen}
-      />
+      <svelte:component this={$presetStore} {...headerPresetProps} />
     </div>
   {/if}
 

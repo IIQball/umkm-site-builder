@@ -52,14 +52,7 @@
   $: allPresets = PRESETS_BY_SECTION_TYPE[sectionType] || [];
   $: sectionLabel = SECTION_TYPE_LABELS[sectionType] || 'Section Layout';
 
-  $: orderedPresets = (() => {
-    if (!recentPresetId) return allPresets;
-    const recent = allPresets.find((p) => p.id === recentPresetId);
-    if (!recent) return allPresets;
-    return [recent, ...allPresets.filter((p) => p.id !== recentPresetId)];
-  })();
-
-  $: filteredPresets = orderedPresets.filter((preset) => {
+  $: filteredPresets = allPresets.filter((preset) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     return (

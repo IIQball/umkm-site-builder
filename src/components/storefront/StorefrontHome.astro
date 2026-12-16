@@ -1,6 +1,7 @@
 ---
 import StorefrontLayout from "@/layouts/StorefrontLayout.astro";
 import StorefrontDynamicPage from "@/components/storefront/StorefrontDynamicPage.svelte";
+import { preloadSectionPresets } from "@/components/builder/sections/presetLoader";
 import type { StorefrontPageData } from "@/types";
 
 interface Props {
@@ -9,6 +10,16 @@ interface Props {
 
 const { data } = Astro.props;
 const { heroImageUrl, googleFontsUrl, themeCss, safeStore } = data;
+const preloadedPresets = await preloadSectionPresets(data.finalConfig?.sections || []);
+const hydrationPayloadJson = JSON.stringify({
+  config: data.finalConfig,
+  store: safeStore,
+  products: data.storeProducts,
+  categories: data.categories,
+  isOpen: data.isOpen,
+  viewModeOverride: data.initialViewMode,
+  isLiveStorefront: true,
+}).replace(/</g, "\\u003c");
 const isUnsplashHero = heroImageUrl.includes("images.unsplash.com");
 const preloadHeroHref = isUnsplashHero
   ? heroImageUrl.replace("w=1200", "w=500").replace("q=80", "q=75")
@@ -44,16 +55,23 @@ const preloadHeroSrcset = isUnsplashHero
     <style is:inline set:html={themeCss} />
   </Fragment>
 
-  <StorefrontDynamicPage
-    client:load
-    config={data.finalConfig}
-    store={safeStore}
-    products={data.storeProducts}
-    categories={data.categories}
-    isOpen={data.isOpen}
-    viewModeOverride={data.initialViewMode}
-    isLiveStorefront={true}
-  />
+  <div id="storefront-hydration-root">
+    <StorefrontDynamicPage
+      config={data.finalConfig}
+      store={safeStore}
+      products={data.storeProducts}
+      categories={data.categories}
+      isOpen={data.isOpen}
+      viewModeOverride={data.initialViewMode}
+      isLiveStorefront={true}
+      {preloadedPresets}
+    />
+  </div>
+
+  <script type="application/json" id="storefront-hydration-payload" set:html={hydrationPayloadJson} />
+  <script>
+    import "@/components/storefront/hydrateStorefront";
+  </script>
 
   {safeStore.id && (
     <script is:inline define:vars={{ storeId: safeStore.id }}>

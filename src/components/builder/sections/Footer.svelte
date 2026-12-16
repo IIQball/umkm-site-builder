@@ -16,16 +16,7 @@
     getDynamicLandingNavLinks,
   } from './footer/footer.helpers';
   import { getEffectiveFooterElementOrder } from './footer/footerLayout.helpers';
-  import FooterMultiColumn from './footer/FooterMultiColumn.svelte';
-  import FooterCenteredSimple from './footer/FooterCenteredSimple.svelte';
-  import FooterCtaFocused from './footer/FooterCtaFocused.svelte';
-  import FooterMinimalSingleRow from './footer/FooterMinimalSingleRow.svelte';
-  import FooterGiantWordmark from './footer/FooterGiantWordmark.svelte';
-  import FooterNewsletterCentric from './footer/FooterNewsletterCentric.svelte';
-  import FooterLiveStatusBadge from './footer/FooterLiveStatusBadge.svelte';
-  import FooterSplitMap from './footer/FooterSplitMap.svelte';
-  import FooterSocialLinksGrid from './footer/FooterSocialLinksGrid.svelte';
-  import FooterBoxedCard from './footer/FooterBoxedCard.svelte';
+  import { createSectionPresetStore } from './presetLoader';
 
   export let props: FooterProps = {};
   export let styles: SectionStyles = {};
@@ -130,6 +121,90 @@
         e.stopPropagation();
         if (sectionId) canvasStore.selectNode(sectionId, key);
       };
+
+  const presetStore = createSectionPresetStore('footer', layoutPreset || (props?.layoutPreset as string) || (styles?.layoutPreset as string) || 'multi_column');
+  $: presetStore.sync(activePreset);
+
+  $: footerPresetProps = (() => {
+    const shared = {
+      copyrightText,
+      attributionText,
+      nodeStyles,
+      activeNodeId: currentActiveNodeId,
+      selectNode: handleSelectNode,
+      elementOrder: effectiveOrder,
+    };
+    switch (activePreset) {
+      case 'centered_simple':
+        return {
+          ...shared,
+          brandName,
+          tagline,
+          logoImageUrl,
+          whatsappLink,
+          chatButtonText: statusChatButtonText,
+        };
+      case 'cta_focused':
+        return {
+          ...shared,
+          brandName,
+          address,
+          floatingCtaTitle,
+          floatingCtaSubtitle,
+          floatingCtaButtonText,
+          whatsappLink,
+        };
+      case 'minimal_single_row':
+        return { ...shared, brandName, logoImageUrl, socialLinks };
+      case 'giant_wordmark':
+        return { ...shared, brandName, tagline, whatsappNumber, whatsappLink, isLiveStorefront };
+      case 'newsletter_centric':
+        return {
+          ...shared,
+          newsletterBadge,
+          newsletterTitle,
+          newsletterSubtitle,
+          newsletterButtonText,
+          newsletterPlaceholder,
+        };
+      case 'live_status_badge':
+        return {
+          ...shared,
+          statusBadgeText,
+          statusBadgeSubtext,
+          statusChatButtonText,
+          whatsappLink,
+          storeHours,
+        };
+      case 'split_map_footer':
+        return { ...shared, brandName, tagline, address, whatsappNumber, whatsappLink, mapEmbedUrl };
+      case 'social_links_grid':
+        return { ...shared, communityTitle, communitySubtitle, socialLinks, whatsappLink, isLiveStorefront };
+      case 'boxed_card_footer':
+        return {
+          ...shared,
+          boxedOfficialBadge,
+          brandName,
+          tagline,
+          boxedPrimaryCtaText,
+          boxedPrimaryCtaLink,
+          boxedSecondaryCtaText,
+          whatsappLink,
+        };
+      default:
+        return {
+          ...shared,
+          brandName,
+          tagline,
+          logoImageUrl,
+          address,
+          storeHours,
+          whatsappNumber,
+          whatsappLink,
+          menuLinks,
+        };
+    }
+  })();
 </script>
 
 <footer
@@ -139,152 +214,8 @@
   style="container-type: inline-size; container-name: footercard;"
 >
   <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    {#if activePreset === 'centered_simple'}
-      <FooterCenteredSimple
-        {brandName}
-        {tagline}
-        {logoImageUrl}
-        {whatsappLink}
-        chatButtonText={statusChatButtonText}
-        {copyrightText}
-        {attributionText}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-        elementOrder={effectiveOrder}
-      />
-    {:else if activePreset === 'cta_focused'}
-      <FooterCtaFocused
-        {brandName}
-        {address}
-        {floatingCtaTitle}
-        {floatingCtaSubtitle}
-        {floatingCtaButtonText}
-        {whatsappLink}
-        {copyrightText}
-        {attributionText}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-        elementOrder={effectiveOrder}
-      />
-    {:else if activePreset === 'minimal_single_row'}
-      <FooterMinimalSingleRow
-        {brandName}
-        {logoImageUrl}
-        {copyrightText}
-        {attributionText}
-        {socialLinks}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-        elementOrder={effectiveOrder}
-      />
-    {:else if activePreset === 'giant_wordmark'}
-      <FooterGiantWordmark
-        {brandName}
-        {tagline}
-        {whatsappNumber}
-        {whatsappLink}
-        {copyrightText}
-        {attributionText}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-        elementOrder={effectiveOrder}
-        {isLiveStorefront}
-      />
-    {:else if activePreset === 'newsletter_centric'}
-      <FooterNewsletterCentric
-        {newsletterBadge}
-        {newsletterTitle}
-        {newsletterSubtitle}
-        {newsletterButtonText}
-        {newsletterPlaceholder}
-        {copyrightText}
-        {attributionText}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-        elementOrder={effectiveOrder}
-      />
-    {:else if activePreset === 'live_status_badge'}
-      <FooterLiveStatusBadge
-        {statusBadgeText}
-        {statusBadgeSubtext}
-        {statusChatButtonText}
-        {whatsappLink}
-        {copyrightText}
-        {attributionText}
-        {storeHours}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-        elementOrder={effectiveOrder}
-      />
-    {:else if activePreset === 'split_map_footer'}
-      <FooterSplitMap
-        {brandName}
-        {tagline}
-        {address}
-        {whatsappNumber}
-        {whatsappLink}
-        {mapEmbedUrl}
-        {copyrightText}
-        {attributionText}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-        elementOrder={effectiveOrder}
-      />
-    {:else if activePreset === 'social_links_grid'}
-      <FooterSocialLinksGrid
-        {communityTitle}
-        {communitySubtitle}
-        {socialLinks}
-        {whatsappLink}
-        {copyrightText}
-        {attributionText}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-        elementOrder={effectiveOrder}
-        {isLiveStorefront}
-      />
-    {:else if activePreset === 'boxed_card_footer'}
-      <FooterBoxedCard
-        {boxedOfficialBadge}
-        {brandName}
-        {tagline}
-        {boxedPrimaryCtaText}
-        {boxedPrimaryCtaLink}
-        {boxedSecondaryCtaText}
-        {whatsappLink}
-        {copyrightText}
-        {attributionText}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-        elementOrder={effectiveOrder}
-      />
-    {:else}
-      <!-- Preset 1: multi_column (Default) -->
-      <FooterMultiColumn
-        {brandName}
-        {tagline}
-        {logoImageUrl}
-        {address}
-        {storeHours}
-        {whatsappNumber}
-        {whatsappLink}
-        {menuLinks}
-        {copyrightText}
-        {attributionText}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-        elementOrder={effectiveOrder}
-      />
+    {#if $presetStore}
+      <svelte:component this={$presetStore} {...footerPresetProps} />
     {/if}
   </div>
 </footer>

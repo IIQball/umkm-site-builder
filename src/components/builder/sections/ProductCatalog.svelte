@@ -7,17 +7,9 @@
   import { generateWhatsAppLink, getEffectiveWhatsAppNumber, openWhatsAppWithTracking } from '@/lib/whatsapp';
   import { DEFAULT_DEMO_PRODUCTS, type CartItem } from './catalog/productCatalog.helpers';
   import CatalogHeader from './catalog/CatalogHeader.svelte';
-  import CatalogGridStandard from './catalog/CatalogGridStandard.svelte';
-  import CatalogCarouselScroll from './catalog/CatalogCarouselScroll.svelte';
-  import CatalogListCompact from './catalog/CatalogListCompact.svelte';
-  import CatalogMasonry from './catalog/CatalogMasonry.svelte';
-  import CatalogBentoSpotlight from './catalog/CatalogBentoSpotlight.svelte';
-  import CatalogSidebarFilter from './catalog/CatalogSidebarFilter.svelte';
-  import CatalogPriceTable from './catalog/CatalogPriceTable.svelte';
-  import CatalogLookbook from './catalog/CatalogLookbook.svelte';
-  import CatalogFlashSale from './catalog/CatalogFlashSale.svelte';
   import CatalogCheckoutModal from './catalog/CatalogCheckoutModal.svelte';
   import ProductVariantModal from './catalog/ProductVariantModal.svelte';
+  import { createSectionPresetStore } from './presetLoader';
   import { fly } from 'svelte/transition';
   import './catalog/catalog.css';
 
@@ -176,6 +168,46 @@
     
     openWhatsAppWithTracking(waLink, effectiveStoreId);
   };
+
+  const presetStore = createSectionPresetStore('product_catalog', layoutPreset || (props?.layoutPreset as string) || (styles?.layoutPreset as string) || 'grid_standard');
+  $: presetStore.sync(activePreset);
+
+  $: catalogPresetProps = (() => {
+    const shared = {
+      sectionId,
+      products,
+      buyButtonText,
+      nodeStyles: effectiveNodeStyles,
+      onBuyNow: handleBuyNow,
+    };
+    switch (activePreset) {
+      case 'price_table_view':
+      case 'lookbook_gallery':
+        return shared;
+      case 'split_category_sidebar':
+        return {
+          ...shared,
+          categories: activeCategories,
+          activeCategoryId,
+          cartButtonText,
+          onAddToCart: handleAddToCart,
+        };
+      case 'carousel_scroll':
+      case 'list_compact':
+      case 'masonry_catalog':
+      case 'bento_product_spotlight':
+      case 'flash_sale_countdown':
+        return { ...shared, cartButtonText, onAddToCart: handleAddToCart };
+      default:
+        return {
+          ...shared,
+          activePreset,
+          isLiveStorefront,
+          cartButtonText,
+          onAddToCart: handleAddToCart,
+        };
+    }
+  })();
 </script>
 
 <div
@@ -232,25 +264,8 @@
           </div>
         {:else}
           <!-- Preset Dispatcher -->
-          {#if activePreset === 'carousel_scroll'}
-            <CatalogCarouselScroll {sectionId} {products} {buyButtonText} {cartButtonText} nodeStyles={effectiveNodeStyles} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow} />
-          {:else if activePreset === 'list_compact'}
-            <CatalogListCompact {sectionId} {products} {buyButtonText} {cartButtonText} nodeStyles={effectiveNodeStyles} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow} />
-          {:else if activePreset === 'masonry_catalog'}
-            <CatalogMasonry {sectionId} {products} {buyButtonText} {cartButtonText} nodeStyles={effectiveNodeStyles} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow} />
-          {:else if activePreset === 'bento_product_spotlight'}
-            <CatalogBentoSpotlight {sectionId} {products} {buyButtonText} {cartButtonText} nodeStyles={effectiveNodeStyles} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow} />
-          {:else if activePreset === 'split_category_sidebar'}
-            <CatalogSidebarFilter {sectionId} {products} categories={activeCategories} {activeCategoryId} {buyButtonText} {cartButtonText} nodeStyles={effectiveNodeStyles} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow} />
-          {:else if activePreset === 'price_table_view'}
-            <CatalogPriceTable {sectionId} {products} {buyButtonText} nodeStyles={effectiveNodeStyles} onBuyNow={handleBuyNow} />
-          {:else if activePreset === 'lookbook_gallery'}
-            <CatalogLookbook {sectionId} {products} {buyButtonText} nodeStyles={effectiveNodeStyles} onBuyNow={handleBuyNow} />
-          {:else if activePreset === 'flash_sale_countdown'}
-            <CatalogFlashSale {sectionId} {products} {buyButtonText} {cartButtonText} nodeStyles={effectiveNodeStyles} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow} />
-          {:else}
-            <!-- Standard, compact_mini_cards -->
-            <CatalogGridStandard {sectionId} {products} {activePreset} {isLiveStorefront} {buyButtonText} {cartButtonText} nodeStyles={effectiveNodeStyles} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow} />
+          {#if $presetStore}
+            <svelte:component this={$presetStore} {...catalogPresetProps} />
           {/if}
         {/if}
       </div>

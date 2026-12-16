@@ -3,21 +3,7 @@
   import type { HeroProps, SectionStyles } from '@/types';
   import { parsePx, resolveHeroNodeVariables } from './hero/hero.helpers';
   import { getEffectiveHeroElementOrder } from './hero/heroLayout.helpers';
-  import HeroFullBanner from './hero/HeroFullBanner.svelte';
-  import HeroCenteredMinimal from './hero/HeroCenteredMinimal.svelte';
-  import HeroSplitLayout from './hero/HeroSplitLayout.svelte';
-  import HeroTerminalCode from './hero/HeroTerminalCode.svelte';
-  import HeroFloatingCards from './hero/HeroFloatingCards.svelte';
-  import HeroSocialProof from './hero/HeroSocialProof.svelte';
-  import HeroDualProduct from './hero/HeroDualProduct.svelte';
-  import HeroBadgeTicker from './hero/HeroBadgeTicker.svelte';
-  import HeroBentoGrid from './hero/HeroBentoGrid.svelte';
-  import HeroStatCounter from './hero/HeroStatCounter.svelte';
-  import HeroChatSimulation from './hero/HeroChatSimulation.svelte';
-  import HeroStickerPlayful from './hero/HeroStickerPlayful.svelte';
-  import HeroDualContrast from './hero/HeroDualContrast.svelte';
-  import HeroFounderStory from './hero/HeroFounderStory.svelte';
-  import HeroGradientMesh from './hero/HeroGradientMesh.svelte';
+  import { createSectionPresetStore } from './presetLoader';
   import './hero/hero.css';
 
   export let props: HeroProps = {};
@@ -120,6 +106,86 @@
     selectNodeKey,
     elementOrder,
   };
+
+  const presetStore = createSectionPresetStore('hero', layoutPreset || (props?.layoutPreset as string) || (styles?.layoutPreset as string) || 'split_left_text');
+  $: presetStore.sync(activePreset);
+
+  $: presetProps = (() => {
+    switch (activePreset) {
+      case 'split_left_text':
+      case 'split_right_text':
+        return { ...commonProps, isImageLeft: activePreset === 'split_right_text' };
+      case 'social_proof_community':
+        return {
+          ...commonProps,
+          socialProofStars: props?.socialProofStars,
+          socialProofAvatars: props?.socialProofAvatars,
+          socialProofText: props?.socialProofText,
+        };
+      case 'dual_product_showcase':
+        return {
+          ...commonProps,
+          selectedProductIndex1: props?.selectedProductIndex1,
+          selectedProductIndex2: props?.selectedProductIndex2,
+        };
+      case 'badge_ticker_split':
+      case 'gradient_mesh_glow':
+        return { ...commonProps, trustBadges: props?.trustBadges };
+      case 'bento_masonry_hero':
+        return {
+          ...commonProps,
+          bentoPromoTitle: props?.bentoPromoTitle,
+          bentoPromoHighlight: props?.bentoPromoHighlight,
+          bentoPromoSubtitle: props?.bentoPromoSubtitle,
+          bentoPromoTextColor: props?.bentoPromoTextColor,
+          bentoReviewStars: props?.bentoReviewStars,
+          bentoReviewText: props?.bentoReviewText,
+          bentoReviewAuthor: props?.bentoReviewAuthor,
+          bentoFeatureIcon: props?.bentoFeatureIcon,
+          bentoFeatureTitle: props?.bentoFeatureTitle,
+          bentoFeatureSubtitle: props?.bentoFeatureSubtitle,
+        };
+      case 'split_stat_counter':
+        return { ...commonProps, stats: props?.stats };
+      case 'sticky_whatsapp_pill_float':
+        return { ...commonProps, chatMessages: props?.chatMessages };
+      case 'sticker_badge_playful':
+        return {
+          ...commonProps,
+          stickerText: props?.stickerText,
+          badgeBgColor: (props?.badgeBgColor as string) || '',
+          cardBgColor: (props?.cardBgColor as string) || '',
+        };
+      case 'dual_contrast_split':
+        return {
+          ...commonProps,
+          contrastCardBg: props?.contrastCardBg,
+          contrastBadgeText: props?.contrastBadgeText,
+          contrastTitleText: props?.contrastTitleText,
+          contrastDescText: props?.contrastDescText,
+        };
+      case 'brand_story_founder':
+        return {
+          ...commonProps,
+          founderRole: props?.founderRole,
+          founderTitle: props?.founderTitle,
+        };
+      case 'interactive_terminal_code':
+        return {
+          ...commonProps,
+          terminalFile: props?.terminalFile,
+          terminalCmd1: props?.terminalCmd1,
+          terminalRes1: props?.terminalRes1,
+          terminalCmd2: props?.terminalCmd2,
+          terminalRes2: props?.terminalRes2,
+          terminalStatus: props?.terminalStatus,
+        };
+      case 'floating_cards_showcase':
+        return { ...commonProps, floatingCards: props?.floatingCards };
+      default:
+        return commonProps;
+    }
+  })();
 </script>
 
 <section
@@ -163,100 +229,8 @@
     class="relative z-10 w-full mx-auto builder-safe-container box-border"
     style="max-width: var(--theme-max-width, var(--active-max-width, 1200px)); padding-left: var(--active-safe-zone, var(--active-margin, 32px)); padding-right: var(--active-safe-zone, var(--active-margin, 32px)); padding-top: {paddingTop}px; padding-bottom: {paddingBottom}px;"
   >
-    {#if activePreset === 'full_banner_overlay' || activePreset === 'video_background_loop'}
-      <HeroFullBanner {...commonProps} />
-    {:else if activePreset === 'centered_minimal'}
-      <HeroCenteredMinimal {...commonProps} />
-    {:else if activePreset === 'split_left_text' || activePreset === 'split_right_text'}
-      <HeroSplitLayout
-        {...commonProps}
-        isImageLeft={activePreset === 'split_right_text'}
-      />
-    {:else if activePreset === 'social_proof_community'}
-      <HeroSocialProof
-        {...commonProps}
-        socialProofStars={props?.socialProofStars}
-        socialProofAvatars={props?.socialProofAvatars}
-        socialProofText={props?.socialProofText}
-      />
-    {:else if activePreset === 'dual_product_showcase'}
-      <HeroDualProduct
-        {...commonProps}
-        selectedProductIndex1={props?.selectedProductIndex1}
-        selectedProductIndex2={props?.selectedProductIndex2}
-      />
-    {:else if activePreset === 'badge_ticker_split'}
-      <HeroBadgeTicker
-        {...commonProps}
-        trustBadges={props?.trustBadges}
-      />
-    {:else if activePreset === 'bento_masonry_hero'}
-      <HeroBentoGrid
-        {...commonProps}
-        bentoPromoTitle={props?.bentoPromoTitle}
-        bentoPromoHighlight={props?.bentoPromoHighlight}
-        bentoPromoSubtitle={props?.bentoPromoSubtitle}
-        bentoPromoTextColor={props?.bentoPromoTextColor}
-        bentoReviewStars={props?.bentoReviewStars}
-        bentoReviewText={props?.bentoReviewText}
-        bentoReviewAuthor={props?.bentoReviewAuthor}
-        bentoFeatureIcon={props?.bentoFeatureIcon}
-        bentoFeatureTitle={props?.bentoFeatureTitle}
-        bentoFeatureSubtitle={props?.bentoFeatureSubtitle}
-      />
-    {:else if activePreset === 'split_stat_counter'}
-      <HeroStatCounter
-        {...commonProps}
-        stats={props?.stats}
-      />
-    {:else if activePreset === 'sticky_whatsapp_pill_float'}
-      <HeroChatSimulation
-        {...commonProps}
-        chatMessages={props?.chatMessages}
-      />
-    {:else if activePreset === 'sticker_badge_playful'}
-      <HeroStickerPlayful
-        {...commonProps}
-        stickerText={props?.stickerText}
-        badgeBgColor={(props?.badgeBgColor as string) || ''}
-        cardBgColor={(props?.cardBgColor as string) || ''}
-      />
-    {:else if activePreset === 'dual_contrast_split'}
-      <HeroDualContrast
-        {...commonProps}
-        contrastCardBg={props?.contrastCardBg}
-        contrastBadgeText={props?.contrastBadgeText}
-        contrastTitleText={props?.contrastTitleText}
-        contrastDescText={props?.contrastDescText}
-      />
-    {:else if activePreset === 'brand_story_founder'}
-      <HeroFounderStory
-        {...commonProps}
-        founderRole={props?.founderRole}
-        founderTitle={props?.founderTitle}
-      />
-    {:else if activePreset === 'gradient_mesh_glow'}
-      <HeroGradientMesh
-        {...commonProps}
-        trustBadges={props?.trustBadges}
-      />
-    {:else if activePreset === 'interactive_terminal_code'}
-      <HeroTerminalCode
-        {...commonProps}
-        terminalFile={props?.terminalFile}
-        terminalCmd1={props?.terminalCmd1}
-        terminalRes1={props?.terminalRes1}
-        terminalCmd2={props?.terminalCmd2}
-        terminalRes2={props?.terminalRes2}
-        terminalStatus={props?.terminalStatus}
-      />
-    {:else if activePreset === 'floating_cards_showcase'}
-      <HeroFloatingCards
-        {...commonProps}
-        floatingCards={props?.floatingCards}
-      />
-    {:else}
-      <HeroSplitLayout {...commonProps} />
+    {#if $presetStore}
+      <svelte:component this={$presetStore} {...presetProps} />
     {/if}
   </div>
 </section>

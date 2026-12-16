@@ -14,16 +14,7 @@
   } from './maps/maps.helpers';
   import { getEffectiveMapsElementOrder } from './maps/mapsLayout.helpers';
   import MapsHeader from './maps/MapsHeader.svelte';
-  import MapsFullwidth from './maps/MapsFullwidth.svelte';
-  import MapsSplitInfo from './maps/MapsSplitInfo.svelte';
-  import MapsCompactBoxed from './maps/MapsCompactBoxed.svelte';
-  import MapsFloatingCard from './maps/MapsFloatingCard.svelte';
-  import MapsTwoColumnDirections from './maps/MapsTwoColumnDirections.svelte';
-  import MapsStoreHours from './maps/MapsStoreHours.svelte';
-  import MapsRouteFinder from './maps/MapsRouteFinder.svelte';
-  import MapsMinimalFramed from './maps/MapsMinimalFramed.svelte';
-  import MapsMultiBranch from './maps/MapsMultiBranch.svelte';
-  import MapsCardOverlay from './maps/MapsCardOverlay.svelte';
+  import { createSectionPresetStore } from './presetLoader';
 
   export let props: GoogleMapsProps = {};
   export let styles: SectionStyles = {};
@@ -121,6 +112,126 @@
   function handleSelectBranch(idx: number) {
     activeBranchIdx = idx;
   }
+
+  const presetStore = createSectionPresetStore('google_maps', layoutPreset || (props?.layoutPreset as string) || (styles?.layoutPreset as string) || 'fullwidth_map');
+  $: presetStore.sync(activePreset);
+
+  $: mapsPresetProps = (() => {
+    const sharedBranch = {
+      sectionId,
+      branchMode,
+      branches,
+      activeBranchIdx: safeBranchIdx,
+      onSelectBranch: handleSelectBranch,
+      nodeStyles,
+    };
+    switch (activePreset) {
+      case 'split_map_info':
+        return {
+          ...sharedBranch,
+          mapEmbedUrl,
+          directMapsUrl,
+          whatsappUrl,
+          storeName: effectiveStoreName,
+          address: effectiveAddress,
+          storeHours,
+          facilities,
+          ctaText,
+          ctaIcon,
+          elementOrder: effectiveOrder,
+        };
+      case 'compact_boxed':
+        return {
+          ...sharedBranch,
+          mapEmbedUrl,
+          directMapsUrl,
+          storeName: effectiveStoreName,
+          address: effectiveAddress,
+          ctaText,
+          ctaIcon,
+        };
+      case 'floating_address_card':
+        return {
+          ...sharedBranch,
+          mapEmbedUrl,
+          directMapsUrl,
+          storeName: effectiveStoreName,
+          address: effectiveAddress,
+          facilities,
+          mapHeight,
+          ctaText,
+          ctaIcon,
+        };
+      case 'two_column_directions':
+        return {
+          ...sharedBranch,
+          mapEmbedUrl,
+          directMapsUrl,
+          title: effectiveStoreName,
+          directionsLandmark,
+          directionsParking,
+          ctaText,
+          ctaIcon,
+        };
+      case 'store_hours_highlight':
+        return {
+          ...sharedBranch,
+          mapEmbedUrl,
+          whatsappUrl,
+          storeHoursStatus,
+          storeHours,
+        };
+      case 'interactive_route_finder':
+        return {
+          ...sharedBranch,
+          mapEmbedUrl,
+          directMapsUrl,
+          ctaText,
+          ctaIcon,
+        };
+      case 'minimal_framed_map':
+        return {
+          ...sharedBranch,
+          mapEmbedUrl,
+          storeName: effectiveStoreName,
+          address: effectiveAddress,
+        };
+      case 'multi_branch_tabs':
+        return {
+          ...sharedBranch,
+          mapEmbedUrl,
+          directMapsUrl,
+          storeName: effectiveStoreName,
+          address: effectiveAddress,
+          ctaText,
+          ctaIcon,
+        };
+      case 'card_overlay_bottom':
+        return {
+          ...sharedBranch,
+          mapEmbedUrl,
+          directMapsUrl,
+          storeName: effectiveStoreName,
+          storeHours,
+          mapHeight,
+          ctaText,
+          ctaIcon,
+        };
+      default:
+        return {
+          ...sharedBranch,
+          mapEmbedUrl,
+          directMapsUrl,
+          storeName: effectiveStoreName,
+          address: effectiveAddress,
+          storeHoursStatus,
+          mapHeight,
+          ctaText,
+          ctaIcon,
+          elementOrder: effectiveOrder,
+        };
+    }
+  })();
 </script>
 
 <section
@@ -149,79 +260,8 @@
     {/if}
 
     <div style="order: {bodyOrder};" class="w-full">
-      {#if activePreset === 'split_map_info'}
-        <MapsSplitInfo
-          {sectionId} {mapEmbedUrl} {directMapsUrl} {whatsappUrl}
-          storeName={effectiveStoreName} address={effectiveAddress}
-          {storeHours} {facilities} {branchMode} {branches}
-          activeBranchIdx={safeBranchIdx} onSelectBranch={handleSelectBranch}
-          {ctaText} {ctaIcon} {nodeStyles} elementOrder={effectiveOrder}
-        />
-      {:else if activePreset === 'compact_boxed'}
-        <MapsCompactBoxed
-          {sectionId} {mapEmbedUrl} {directMapsUrl}
-          storeName={effectiveStoreName} address={effectiveAddress}
-          {branchMode} {branches} activeBranchIdx={safeBranchIdx}
-          onSelectBranch={handleSelectBranch} {ctaText} {ctaIcon} {nodeStyles}
-        />
-      {:else if activePreset === 'floating_address_card'}
-        <MapsFloatingCard
-          {sectionId} {mapEmbedUrl} {directMapsUrl}
-          storeName={effectiveStoreName} address={effectiveAddress}
-          {facilities} {mapHeight} {branchMode} {branches}
-          activeBranchIdx={safeBranchIdx} onSelectBranch={handleSelectBranch}
-          {ctaText} {ctaIcon} {nodeStyles}
-        />
-      {:else if activePreset === 'two_column_directions'}
-        <MapsTwoColumnDirections
-          {sectionId} {mapEmbedUrl} {directMapsUrl}
-          title={effectiveStoreName} {directionsLandmark} {directionsParking}
-          {branchMode} {branches} activeBranchIdx={safeBranchIdx}
-          onSelectBranch={handleSelectBranch} {ctaText} {ctaIcon} {nodeStyles}
-        />
-      {:else if activePreset === 'store_hours_highlight'}
-        <MapsStoreHours
-          {sectionId} {mapEmbedUrl} {whatsappUrl}
-          {storeHoursStatus} {storeHours} {branchMode} {branches}
-          activeBranchIdx={safeBranchIdx} onSelectBranch={handleSelectBranch}
-          {nodeStyles}
-        />
-      {:else if activePreset === 'interactive_route_finder'}
-        <MapsRouteFinder
-          {sectionId} {mapEmbedUrl} {directMapsUrl}
-          {branchMode} {branches} activeBranchIdx={safeBranchIdx}
-          onSelectBranch={handleSelectBranch} {ctaText} {ctaIcon} {nodeStyles}
-        />
-      {:else if activePreset === 'minimal_framed_map'}
-        <MapsMinimalFramed
-          {sectionId} {mapEmbedUrl}
-          storeName={effectiveStoreName} address={effectiveAddress}
-          {branchMode} {branches} activeBranchIdx={safeBranchIdx}
-          onSelectBranch={handleSelectBranch} {nodeStyles}
-        />
-      {:else if activePreset === 'multi_branch_tabs'}
-        <MapsMultiBranch
-          {sectionId} {branchMode} {branches} activeBranchIdx={safeBranchIdx}
-          onSelectBranch={handleSelectBranch} {mapEmbedUrl} {directMapsUrl}
-          storeName={effectiveStoreName} address={effectiveAddress}
-          {ctaText} {ctaIcon} {nodeStyles}
-        />
-      {:else if activePreset === 'card_overlay_bottom'}
-        <MapsCardOverlay
-          {sectionId} {mapEmbedUrl} {directMapsUrl}
-          storeName={effectiveStoreName} {storeHours} {mapHeight}
-          {branchMode} {branches} activeBranchIdx={safeBranchIdx}
-          onSelectBranch={handleSelectBranch} {ctaText} {ctaIcon} {nodeStyles}
-        />
-      {:else}
-        <!-- Preset 1 (Default): fullwidth_map -->
-        <MapsFullwidth
-          {sectionId} {mapEmbedUrl} {directMapsUrl}
-          storeName={effectiveStoreName} address={effectiveAddress}
-          {storeHoursStatus} {mapHeight} {branchMode} {branches}
-          activeBranchIdx={safeBranchIdx} onSelectBranch={handleSelectBranch}
-          {ctaText} {ctaIcon} {nodeStyles} elementOrder={effectiveOrder}
-        />
+      {#if $presetStore}
+        <svelte:component this={$presetStore} {...mapsPresetProps} />
       {/if}
     </div>
   </div>

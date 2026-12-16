@@ -1,5 +1,4 @@
 import { defineMiddleware } from "astro:middleware";
-import { auth, getAuth } from "@/lib/auth";
 import { db, users, stores } from "@/db";
 import { eq, and, isNull } from "drizzle-orm";
 import { InMemoryRateLimiter, extractClientIp } from "@/lib/utils/rate-limiter";
@@ -49,7 +48,7 @@ function renderServiceUnavailableHtml(status: number, message: string): Response
   });
 }
 
-async function finalizeResponse(pathname: string, response: Response): Promise<Response> {
+function finalizeResponse(pathname: string, response: Response): Response {
   if (
     pathname.startsWith('/_astro/') ||
     pathname.startsWith('/images/') ||
@@ -57,24 +56,6 @@ async function finalizeResponse(pathname: string, response: Response): Promise<R
     pathname.startsWith('/fonts/')
   ) {
     response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-  }
-
-  const contentType = response.headers.get('content-type') || '';
-  if ((pathname === '/' || pathname === '') && contentType.includes('text/html')) {
-    const html = await response.text();
-    // Non-render-blocking stylesheet with preload and onload activation
-    const optimizedHtml = html.replace(
-      /<link\s+rel="stylesheet"\s+href="(\/_astro\/[^"]+\.css)"\s*\/?>/gi,
-      '<link rel="preload" href="$1" as="style" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="$1"></noscript>'
-    );
-
-    const newHeaders = new Headers(response.headers);
-    newHeaders.delete('content-length');
-    return new Response(optimizedHtml, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: newHeaders,
-    });
   }
 
   return response;
@@ -86,6 +67,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   try {
     if (import.meta.env.PROD && pathname.startsWith('/api/auth/')) {
       try {
+        const { getAuth } = await import('@/lib/auth');
         await getAuth();
       } catch {
         return pathname.startsWith('/api/')
@@ -147,37 +129,44 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
 
     // --- AUTHENTICATION LOGIC ---
-    try {
-      const session = await auth.api.getSession({
-        headers: context.request.headers,
-      });
-
-      if (session?.user) {
-        const dbUser = await db.query.users.findFirst({
-          where: eq(users.id, session.user.id),
-          columns: { role: true, status: true },
+    const cookieHeader = context.request.headers.get('cookie') || '';
+    if (!cookieHeader.includes('better-auth.')) {
+      context.locals.user = null;
+      context.locals.session = null;
+    } else {
+      try {
+        const { auth } = await import('@/lib/auth');
+        const session = await auth.api.getSession({
+          headers: context.request.headers,
         });
-        if (dbUser?.status === 'active') {
-          context.locals.user = { ...session.user, role: dbUser.role, status: dbUser.status } as App.User;
-          context.locals.session = session.session;
+
+        if (session?.user) {
+          const dbUser = await db.query.users.findFirst({
+            where: eq(users.id, session.user.id),
+            columns: { role: true, status: true },
+          });
+          if (dbUser?.status === 'active') {
+            context.locals.user = { ...session.user, role: dbUser.role, status: dbUser.status } as App.User;
+            context.locals.session = session.session;
+          } else {
+            context.locals.user = null;
+            context.locals.session = null;
+          }
         } else {
           context.locals.user = null;
           context.locals.session = null;
         }
-      } else {
+      } catch (authError) {
         context.locals.user = null;
         context.locals.session = null;
-      }
-    } catch (authError) {
-      context.locals.user = null;
-      context.locals.session = null;
-      const classifiedAuth = classifyServerError(authError);
-      if (classifiedAuth.status >= 500) {
-        errorLog('MIDDLEWARE_AUTH', {
-          pathname,
-          code: classifiedAuth.code,
-          message: classifiedAuth.internalMessage,
-        });
+        const classifiedAuth = classifyServerError(authError);
+        if (classifiedAuth.status >= 500) {
+          errorLog('MIDDLEWARE_AUTH', {
+            pathname,
+            code: classifiedAuth.code,
+            message: classifiedAuth.internalMessage,
+          });
+        }
       }
     }
 

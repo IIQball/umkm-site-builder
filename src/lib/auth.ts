@@ -208,20 +208,23 @@ function createAuth(secret: string) {
 
 type AuthInstance = ReturnType<typeof createAuth>;
 let authInstance: AuthInstance | undefined;
+let cachedAuthSecret: string | undefined;
+
 export async function getAuth(): Promise<AuthInstance> {
-  let secret: string | undefined;
   if (import.meta.env.PROD) {
     const runtime = await import('./auth/runtime-secret');
-    secret = runtime.getAuthSecret();
+    const secret = runtime.getAuthSecret();
     if (!secret || secret.trim().length < 32 || secret.length * Math.log2(new Set(secret).size) < 128) {
       throw new Error('BETTER_AUTH_SECRET must be strong and provided at runtime');
     }
-    return createAuth(secret);
-  } else {
-    if (authInstance) return authInstance;
-    secret = readRuntimeEnv('BETTER_AUTH_SECRET') || 'development-only-auth-secret-32-characters';
+    if (authInstance && cachedAuthSecret === secret) return authInstance;
+    cachedAuthSecret = secret;
+    authInstance = createAuth(secret);
+    return authInstance;
   }
-  authInstance = createAuth(secret);
+  if (authInstance) return authInstance;
+  const devSecret = readRuntimeEnv('BETTER_AUTH_SECRET') || 'development-only-auth-secret-32-characters';
+  authInstance = createAuth(devSecret);
   return authInstance;
 }
 

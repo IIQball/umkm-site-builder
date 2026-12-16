@@ -1,13 +1,17 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, setContext } from 'svelte';
   import { PlusSquare } from 'lucide-svelte';
   import SectionRenderer from './registry/SectionRenderer.svelte';
+  import { PRESET_REGISTRY_CTX, type PresetComponentMap } from './sections/presetLoader';
   import LayoutGridOverlay from './canvas/LayoutGridOverlay.svelte';
   import CanvasSpacingHandles from './canvas/CanvasSpacingHandles.svelte';
   import type { TemplateSection, TemplateTheme } from '@/schemas';
   import { editorStore, canvasStore } from './stores/editorStore';
   import { buildCanvasCssVars } from './canvas/canvasCss.helpers';
   import { loadDynamicGoogleFonts } from './canvas/fontLoader.helpers';
+
+  const presetCache: PresetComponentMap = {};
+  setContext(PRESET_REGISTRY_CTX, presetCache);
 
   export let sections: TemplateSection[] = [];
   export let selectedSectionId: string | null = null;

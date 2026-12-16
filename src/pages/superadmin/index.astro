@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from '@/lib/auth';
 import SuperadminOverviewDashboard from '@/components/superadmin/dashboard/SuperadminOverviewDashboard.svelte';
 import { db } from '@/lib/db/client';
 import { users, transactions, templates, activityLogs } from '@/db/schema';
+import { getPlatformAiCapacity } from '@/services/ai';
 import { isNull, desc, count, eq, and } from 'drizzle-orm';
 
 export const prerender = false;
@@ -36,9 +37,10 @@ let activityRows: Array<{
   userName: string | null;
   createdAt: string;
 }> = [];
+let aiRemainingDepositUsd = 0;
 
 try {
-  const [rawUsers, rawTransactions, pendingCountResult, rawActivities] = await Promise.all([
+  const [rawUsers, rawTransactions, pendingCountResult, rawActivities, aiCapacity] = await Promise.all([
     db
       .select({
         id: users.id,
@@ -78,7 +80,11 @@ try {
       .leftJoin(users, eq(activityLogs.userId, users.id))
       .orderBy(desc(activityLogs.createdAt))
       .limit(10),
+
+    getPlatformAiCapacity(),
   ]);
+
+  aiRemainingDepositUsd = aiCapacity.remainingDepositUsd;
 
   userRows = rawUsers.map((u) => ({
     id: u.id,
@@ -147,6 +153,7 @@ if (currentHour >= 4 && currentHour < 11) {
       pendingTemplatesCount={pendingTemplatesCount}
       recentActivities={activityRows}
       userCreatedYear={userCreatedYear}
+      aiRemainingDepositUsd={aiRemainingDepositUsd}
     />
   </div>
 </DashboardLayout>

@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { db, users, adminWhitelist, sessions, activityLogs } from '@/db/index';
 import { getAuthenticatedUser, isAuthorizedSuperAdmin, auth } from '@/lib/auth';
+import { attachInternalSignupRole } from '@/lib/auth/internal-role';
 import { adminWhitelistSchema, adminStatusUpdateSchema } from '@/schemas/admin';
 import { handleApiRoute, jsonSuccess, validate, AppError } from '@/lib/utils';
 import { eq, desc } from 'drizzle-orm';
@@ -73,7 +74,7 @@ export const POST: APIRoute = async (context): Promise<Response> => {
           email: validated.email,
           password: validated.password,
         },
-        headers: new Headers()
+        headers: attachInternalSignupRole(new Headers(), 'admin'),
       }) as unknown as { user?: { id: string } };
       if (res && res.user) {
         newUserId = res.user.id;

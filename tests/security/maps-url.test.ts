@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isGoogleMapsUrl, resolveGoogleMapsUrl } from '@/lib/stores/coordinates';
 
-afterEach(() => vi.unstubAllGlobals());
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
 describe('Google Maps redirect validation', () => {
   it('accepts exact HTTPS hosts only', () => {
     expect(isGoogleMapsUrl('https://maps.app.goo.gl/example')).toBe(true);
@@ -12,12 +17,12 @@ describe('Google Maps redirect validation', () => {
   });
   it('never fetches a redirect to an untrusted host', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 302, headers: { location: 'https://evil.test/' } }));
-    vi.stubGlobal('fetch', fetchMock);
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
     expect(await resolveGoogleMapsUrl('https://maps.app.goo.gl/example')).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
   it('resolves a valid Google redirect', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 302, headers: { location: 'https://www.google.com/maps?q=-8.2,114.3' } })));
+    globalThis.fetch = vi.fn().mockResolvedValue(new Response(null, { status: 302, headers: { location: 'https://www.google.com/maps?q=-8.2,114.3' } })) as unknown as typeof fetch;
     expect(await resolveGoogleMapsUrl('https://maps.app.goo.gl/example')).toBe('https://www.google.com/maps?q=-8.2,114.3');
   });
 });

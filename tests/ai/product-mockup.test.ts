@@ -2,23 +2,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import OpenAI from 'openai';
 import * as openaiModule from 'openai';
 import { generateProductMockup } from '@/services/ai/product-mockup.service';
-import * as cloudinaryUploader from '@/services/media/cloudinary-uploader';
+import { cloudinary } from '@/lib/cloudinary.server';
 import { setOpenAIClientForTesting, resetOpenAIClient } from '@/lib/openai';
 
-vi.mock('openai', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('openai')>();
-  const { vi } = await import('vitest');
+vi.mock('openai', async () => {
+  const actual = await import('openai/index');
+  const { vi: v } = await import('vitest');
   return {
     ...actual,
     default: actual.default,
-    toFile: vi.fn(actual.toFile),
-  };
-});
-
-vi.mock('@/services/media/cloudinary-uploader', async () => {
-  const { vi } = await import('vitest');
-  return {
-    uploadBase64Image: vi.fn(),
+    toFile: v.fn(actual.toFile),
   };
 });
 
@@ -30,17 +23,21 @@ describe('ProductMockupService - generateProductMockup (bun:test)', () => {
     },
   } as unknown as OpenAI;
 
-  const uploadBase64ImageSpy = vi.mocked(cloudinaryUploader.uploadBase64Image);
-  const toFileSpy = vi.mocked(openaiModule.toFile);
+  let uploadSpy: ReturnType<typeof vi.spyOn>;
+  const toFileSpy = openaiModule.toFile as ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    process.env.CLOUDINARY_NAME = 'test-cloud';
+    process.env.CLOUDINARY_API_KEY = 'test-key';
+    process.env.CLOUDINARY_SECRET = 'test-secret';
     mockEdit.mockReset();
     toFileSpy.mockClear();
-    uploadBase64ImageSpy.mockReset();
+    uploadSpy = vi.spyOn(cloudinary.uploader, 'upload');
     setOpenAIClientForTesting(mockClient);
   });
 
   afterEach(() => {
+    uploadSpy.mockRestore();
     resetOpenAIClient();
   });
 
@@ -65,12 +62,12 @@ describe('ProductMockupService - generateProductMockup (bun:test)', () => {
         },
       });
 
-      uploadBase64ImageSpy.mockResolvedValueOnce({
-        publicId: 'pinoka/mockups/mockup_sample_01',
-        secureUrl:
+      uploadSpy.mockResolvedValueOnce({
+        public_id: 'pinoka/mockups/mockup_sample_01',
+        secure_url:
           'https://res.cloudinary.com/test-cloud/image/upload/v1/pinoka/mockups/mockup_sample_01.png',
         bytes: 10240,
-      });
+      } as never);
 
       const prompt =
         'Clean minimalist cosmetic bottle mockup on stone pedestal with soft morning lighting';
@@ -96,9 +93,12 @@ describe('ProductMockupService - generateProductMockup (bun:test)', () => {
       const editOptions = mockEdit.mock.calls[0][1];
       expect(editOptions).toEqual({ timeout: 120000, maxRetries: 0 });
 
-      // 3. Verify Cloudinary uploadBase64Image payload
-      expect(uploadBase64ImageSpy).toHaveBeenCalledTimes(1);
-      expect(uploadBase64ImageSpy).toHaveBeenCalledWith(fakeRenderedBase64, 'pinoka/mockups');
+      // 3. Verify Cloudinary upload payload
+      expect(uploadSpy).toHaveBeenCalledTimes(1);
+      expect(uploadSpy).toHaveBeenCalledWith(
+        `data:image/png;base64,${fakeRenderedBase64}`,
+        { folder: 'pinoka/mockups', resource_type: 'image', format: 'webp' }
+      );
 
       // 4. Verify structured DTO returned to caller
       expect(result).toEqual({
@@ -118,11 +118,11 @@ describe('ProductMockupService - generateProductMockup (bun:test)', () => {
         usage: { input_tokens: 200, output_tokens: 800 },
       });
 
-      uploadBase64ImageSpy.mockResolvedValueOnce({
-        publicId: 'pinoka/mockups/portrait_mockup',
-        secureUrl: 'https://res.cloudinary.com/test-cloud/image/upload/portrait.png',
+      uploadSpy.mockResolvedValueOnce({
+        public_id: 'pinoka/mockups/portrait_mockup',
+        secure_url: 'https://res.cloudinary.com/test-cloud/image/upload/portrait.png',
         bytes: 15000,
-      });
+      } as never);
 
       const result = await generateProductMockup(inputBuffer, 'Vertical packaging mockup', {
         size: '1024x1536',
@@ -143,11 +143,11 @@ describe('ProductMockupService - generateProductMockup (bun:test)', () => {
         data: [{ b64_json: 'test-base64-render' }],
       });
 
-      uploadBase64ImageSpy.mockResolvedValueOnce({
-        publicId: 'pinoka/mockups/default_tokens',
-        secureUrl: 'https://res.cloudinary.com/test-cloud/image/upload/default.png',
+      uploadSpy.mockResolvedValueOnce({
+        public_id: 'pinoka/mockups/default_tokens',
+        secure_url: 'https://res.cloudinary.com/test-cloud/image/upload/default.png',
         bytes: 8000,
-      });
+      } as never);
 
       const result = await generateProductMockup(inputBuffer, 'Organic tea pouch mockup');
       expect(result.inputTokens).toBe(0);
@@ -164,7 +164,7 @@ describe('ProductMockupService - generateProductMockup (bun:test)', () => {
       );
 
       expect(mockEdit).not.toHaveBeenCalled();
-      expect(uploadBase64ImageSpy).not.toHaveBeenCalled();
+      expect(uploadSpy).not.toHaveBeenCalled();
     });
 
     it('throws error when image buffer is null or not a Buffer', async () => {
@@ -202,7 +202,7 @@ describe('ProductMockupService - generateProductMockup (bun:test)', () => {
         'OpenAI returned no image data in b64_json format'
       );
 
-      expect(uploadBase64ImageSpy).not.toHaveBeenCalled();
+      expect(uploadSpy).not.toHaveBeenCalled();
     });
 
     it('throws error when OpenAI response item is empty', async () => {
@@ -216,7 +216,7 @@ describe('ProductMockupService - generateProductMockup (bun:test)', () => {
         'OpenAI returned no image data in b64_json format'
       );
 
-      expect(uploadBase64ImageSpy).not.toHaveBeenCalled();
+      expect(uploadSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -229,9 +229,7 @@ describe('ProductMockupService - generateProductMockup (bun:test)', () => {
         usage: { input_tokens: 100, output_tokens: 500 },
       });
 
-      uploadBase64ImageSpy.mockRejectedValueOnce(
-        new Error('Cloudinary upload failed: Connection to Cloudinary timed out')
-      );
+      uploadSpy.mockRejectedValueOnce(new Error('Connection to Cloudinary timed out'));
 
       await expect(generateProductMockup(inputBuffer, 'Coffee cup mockup')).rejects.toThrow(
         'Cloudinary upload failed: Connection to Cloudinary timed out'
@@ -259,7 +257,7 @@ describe('ProductMockupService - generateProductMockup (bun:test)', () => {
         /OpenAI API Error \[400\]:.*content moderation policies/i
       );
 
-      expect(uploadBase64ImageSpy).not.toHaveBeenCalled();
+      expect(uploadSpy).not.toHaveBeenCalled();
     });
 
     it('handles rate limit and quota exhaustion error properly', async () => {

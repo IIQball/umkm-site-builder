@@ -1,5 +1,9 @@
 import type { APIRoute } from 'astro';
 import { getAuthenticatedUser } from '@/lib/auth';
+import { canAdminManageTenant } from '@/lib/auth/guards';
+import { db } from '@/lib/db/client';
+import { users } from '@/db/schema';
+import { eq } from 'drizzle-orm';
 import { handleApiRoute, validate, AppError, jsonSuccess } from '@/lib/utils';
 import { transactionService } from '@/services';
 import { TemplatePurchaseInputSchema } from '@/schemas';
@@ -34,6 +38,16 @@ export const POST: APIRoute = async (context): Promise<Response> => {
       if (!tenantId) {
         throw new AppError('Admin wajib memilih merchant binaan untuk pembelian template', 400, undefined, 'TENANT_REQUIRED');
       }
+      const [targetTenant] = await db
+        .select({ id: users.id, registeredBy: users.registeredBy })
+        .from(users)
+        .where(eq(users.id, tenantId))
+        .limit(1);
+
+      if (!canAdminManageTenant(user, targetTenant)) {
+        throw new AppError('Anda tidak memiliki izin membeli template untuk tenant ini', 403, undefined, 'FORBIDDEN');
+      }
+
       targetUserId = tenantId;
       actingAssistedBy = assistedBy || user.id;
     }

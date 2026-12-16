@@ -113,6 +113,8 @@ export interface ExistingStoreData {
   registeredByName?: string | null;
   branchMode?: 'single' | 'multi';
   branches?: StoreBranchItem[];
+  hasProducts?: boolean;
+  hasProductCategories?: boolean;
   customization?: Record<string, unknown> | null;
 }
 

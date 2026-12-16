@@ -13,6 +13,14 @@ const stripLayoutTransition = () => ({
       decl.remove();
     }
   },
+  OnceExit(root) {
+    if (!root.source) return;
+    root.walkDecls((decl) => {
+      if (!decl.source?.input?.file) {
+        decl.source = root.source;
+      }
+    });
+  },
 });
 stripLayoutTransition.postcss = true;
 

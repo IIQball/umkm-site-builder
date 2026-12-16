@@ -1,23 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { generateSignedUploadParams } from '../../src/lib/cloudinary';
-
-// Mock crypto.subtle for signature generation
-Object.defineProperty(globalThis, 'crypto', {
-  value: {
-    subtle: {
-      digest: vi.fn().mockResolvedValue(new ArrayBuffer(20)),
-    },
-    randomUUID: () => 'test-uuid',
-  },
-  writable: true,
-  configurable: true,
-});
 
 describe('generateSignedUploadParams', () => {
   beforeEach(() => {
+    vi.spyOn(globalThis.crypto.subtle, 'digest').mockResolvedValue(new ArrayBuffer(20));
     process.env.CLOUDINARY_NAME = 'test-cloud';
     process.env.CLOUDINARY_API_KEY = '123456789';
     process.env.CLOUDINARY_SECRET = 'test-secret';
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('returns all required fields for client-side upload', async () => {

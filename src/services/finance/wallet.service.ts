@@ -1,6 +1,6 @@
 import { db } from '@/lib/db/client';
 import { wallets, walletMutations, payoutRequests } from '@/db/schema';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, sql } from 'drizzle-orm';
 import { AppError } from '@/lib/utils';
 import type { WalletOperationParams, WalletSummary } from '@/types';
 import {
@@ -29,15 +29,17 @@ export async function creditWallet({
 
   const executeOperation = async (client: DbExecutor) => {
     const wallet = await getOrCreateWallet(designerId, client);
-    const balanceAfter = Number(wallet.balance) + amount;
 
-    await client
+    const [updatedWallet] = await client
       .update(wallets)
       .set({
-        balance: balanceAfter,
+        balance: sql`${wallets.balance} + ${amount}`,
         updatedAt: new Date(),
       })
-      .where(eq(wallets.id, wallet.id));
+      .where(eq(wallets.id, wallet.id))
+      .returning();
+
+    const balanceAfter = Number(updatedWallet ? updatedWallet.balance : Number(wallet.balance) + amount);
 
     const mutationId = `wmut_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const mutationData = {
@@ -110,13 +112,16 @@ export async function debitWallet({
 
     const balanceAfter = currentBalance - amount;
 
-    await client
+    const [updatedWallet] = await client
       .update(wallets)
       .set({
         balance: balanceAfter,
         updatedAt: new Date(),
       })
-      .where(eq(wallets.id, wallet.id));
+      .where(eq(wallets.id, wallet.id))
+      .returning();
+
+    const actualBalanceAfter = Number(updatedWallet ? updatedWallet.balance : balanceAfter);
 
     const mutationId = `wmut_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const mutationData = {
@@ -124,7 +129,7 @@ export async function debitWallet({
       walletId: wallet.id,
       type: 'DEBIT' as const,
       amount,
-      balanceAfter,
+      balanceAfter: actualBalanceAfter,
       description,
       referenceId: referenceId || null,
       createdAt: new Date(),
@@ -142,7 +147,7 @@ export async function debitWallet({
 
     return {
       walletId: wallet.id,
-      balanceAfter,
+      balanceAfter: actualBalanceAfter,
       mutation,
     };
   };

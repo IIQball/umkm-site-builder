@@ -69,8 +69,12 @@
     ? ((Array.isArray(props?.products) ? props.products : []) as ProductItem[])
     : ((dynamicProducts.length > 0 ? dynamicProducts : (Array.isArray(props?.products) && props.products.length > 0 ? props.products : DEFAULT_DEMO_PRODUCTS)) || DEFAULT_DEMO_PRODUCTS) as ProductItem[];
 
-  $: storeName = (props?.storeName as string) || (typeof window !== 'undefined' ? localStorage.getItem('storeName') || '' : '') || 'Toko';
-  $: effectiveWaNumber = getEffectiveWhatsAppNumber(storeWaNumber || (props?.whatsappNumber as string) || (typeof window !== 'undefined' ? localStorage.getItem('storeWaNumber') || '' : ''));
+  $: storeName = isLiveStorefront
+    ? ((props?.storeName as string) || 'Toko')
+    : ((props?.storeName as string) || (typeof window !== 'undefined' ? localStorage.getItem('storeName') || '' : '') || 'Toko');
+  $: effectiveWaNumber = isLiveStorefront
+    ? (props?.whatsappNumber as string || '')
+    : getEffectiveWhatsAppNumber(storeWaNumber || (props?.whatsappNumber as string) || (typeof window !== 'undefined' ? localStorage.getItem('storeWaNumber') || '' : ''));
   $: title = (props?.title as string) || (props?.heading as string) || 'Katalog Produk Pilihan';
   $: subtitle = (props?.subtitle as string) || 'Jelajahi produk berkualitas terbaik dengan penawaran harga menarik hari ini.';
   $: badgeText = (props?.badgeText as string) || (props?.categoryBadge as string) || 'Produk Unggulan';

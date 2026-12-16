@@ -1,25 +1,60 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:middleware', () => ({ defineMiddleware: (handler: unknown) => handler }));
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: vi.fn().mockResolvedValue(null) } }, getAuth: vi.fn() }));
-vi.mock('@/db', () => ({ db: {}, users: {}, stores: {} }));
-vi.mock('@/lib/utils/error-sanitizer', () => ({ classifyServerError: vi.fn(), registerGlobalRejectionHandler: vi.fn() }));
 vi.mock('@/services/stores', () => ({ isStoreFullyOnboarded: vi.fn() }));
-import { onRequest } from '@/middleware';
+
+let onRequest: typeof import('@/middleware').onRequest;
+
+beforeAll(async () => {
+  ({ onRequest } = await import('@/middleware'));
+});
 
 describe('public hostname routing', () => {
   it.each([
-    ['pinoka.my.id', '/'],
-    ['kopi.pinoka.my.id', '/storefront/kopi'],
-  ])('routes the homepage request for %s', async (host, expectedPath) => {
+    ['pinoka.my.id', null],
+    ['kopi.pinoka.my.id', 'kopi'],
+  ])('routes %s directly through / with locals.subdomain=%s and no /storefront rewrite', async (host, expectedSubdomain) => {
     const request = new Request(`https://${host}/`);
-    const rewrite = vi.fn((path: string) => new Response(path));
-    const next = vi.fn(async () => new Response('/'));
+    const locals: Record<string, unknown> = {};
+    const rewrite = vi.fn();
+    const next = vi.fn(async () => new Response('OK'));
 
-    const response = await onRequest({ url: new URL(request.url), request, locals: {}, rewrite } as never, next);
+    const response = await onRequest({ url: new URL(request.url), request, locals, rewrite } as never, next);
 
-    expect(await (response as Response).text()).toBe(expectedPath);
+    expect((response as Response).status).toBe(200);
+    expect(rewrite).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(locals.subdomain).toBe(expectedSubdomain);
   });
+
+  it.each(['/storefront/kopi', '/storefront', '/dashboard', '/admin', '/unknown'])(
+    'returns 404 on tenant subdomain for non-root path %s',
+    async (path) => {
+      const request = new Request(`https://kopi.pinoka.my.id${path}`);
+      const locals: Record<string, unknown> = {};
+      const next = vi.fn(async () => new Response('OK'));
+
+      const response = await onRequest({ url: new URL(request.url), request, locals } as never, next);
+
+      expect((response as Response).status).toBe(404);
+      expect(next).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['/_astro/app.js', '/api/storefront/catalog?subdomain=kopi', '/favicon.svg'])(
+    'allows asset and API path %s on tenant subdomain',
+    async (path) => {
+      const request = new Request(`https://kopi.pinoka.my.id${path}`);
+      const locals: Record<string, unknown> = {};
+      const next = vi.fn(async () => new Response('OK'));
+
+      const response = await onRequest({ url: new URL(request.url), request, locals } as never, next);
+
+      expect((response as Response).status).toBe(200);
+      expect(next).toHaveBeenCalledTimes(1);
+    }
+  );
 });
 
 describe('framework response caching', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { StoreSettingsInput } from '../../src/lib/stores/schemas';
+import { StoreSettingsInput, OnboardStoreInput } from '../../src/lib/stores/schemas';
 
 describe('StoreSettingsInput schema', () => {
   it('accepts valid store settings data', () => {
@@ -63,5 +63,34 @@ describe('StoreSettingsInput schema', () => {
     };
     const result = StoreSettingsInput.safeParse(fullData);
     expect(result.success).toBe(true);
+  });
+
+  it('accepts optional waNumber and address in StoreSettingsInput and OnboardStoreInput while keeping googleMapsUrl required on onboard', () => {
+    const onboardNoOptional = OnboardStoreInput.safeParse({
+      subdomain: 'warung-budi',
+      name: 'Warung Budi',
+      categoryId: 'cat_culinary',
+      googleMapsUrl: 'https://maps.google.com/?q=-8.21,114.37',
+    });
+    expect(onboardNoOptional.success).toBe(true);
+    if (onboardNoOptional.success) {
+      expect(onboardNoOptional.data.waNumber).toBe('');
+      expect(onboardNoOptional.data.address).toBe('');
+    }
+
+    const onboardNoMaps = OnboardStoreInput.safeParse({
+      subdomain: 'warung-budi',
+      name: 'Warung Budi',
+      categoryId: 'cat_culinary',
+      waNumber: '',
+      address: '',
+    });
+    expect(onboardNoMaps.success).toBe(false);
+
+    const settingsEmptyWa = StoreSettingsInput.safeParse({
+      name: 'Kopi Budi',
+      waNumber: '',
+    });
+    expect(settingsEmptyWa.success).toBe(true);
   });
 });

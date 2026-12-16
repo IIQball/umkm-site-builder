@@ -1,11 +1,12 @@
-import { auth } from '@/lib/auth';
+import { auth } from '../../../lib/auth';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { db, users, sessions, tenantInvitations, verifications } from '@/db/index';
-import { logActivity } from '@/services/audit.service';
+import { db, users, sessions, tenantInvitations, verifications } from '../../../db/index';
+import { withTransaction } from '../../../lib/db/transaction';
+import { logActivity } from '../../../services/audit.service';
 import { and, eq, gt } from 'drizzle-orm';
-import { AppError, handleApiRoute, jsonError, jsonSuccess, parseJsonBody } from '@/lib/utils/api-handler';
-import { errorLog } from '@/lib/utils/logger';
+import { AppError, handleApiRoute, jsonError, jsonSuccess, parseJsonBody } from '../../../lib/utils/api-handler';
+import { errorLog } from '../../../lib/utils/logger';
 
 const resetPasswordSchema = z.object({
   token: z.string().min(1, 'Token verifikasi tidak valid atau kedaluwarsa'),
@@ -70,23 +71,45 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     if (invitation) {
-      const activationTargetWhere = isPendingActivation
-        ? and(eq(users.id, targetUser.id), eq(users.status, 'pending'))
-        : and(
-            eq(users.id, targetUser.id),
-            eq(users.status, 'active'),
-            eq(users.emailVerified, false),
-            eq(users.email, invitation.email)
-          );
+      try {
+        await withTransaction(async (tx) => {
+          const activationTargetWhere = isPendingActivation
+            ? and(eq(users.id, targetUser.id), eq(users.status, 'pending'))
+            : and(
+                eq(users.id, targetUser.id),
+                eq(users.status, 'active'),
+                eq(users.emailVerified, false),
+                eq(users.email, invitation.email)
+              );
 
-      const activated = await db
-        .update(users)
-        .set({ status: 'active', emailVerified: true, ...(name ? { name } : {}) })
-        .where(activationTargetWhere)
-        .returning({ id: users.id });
-      if (activated.length) {
-        await db.delete(sessions).where(eq(sessions.userId, targetUser.id));
-        await db.delete(tenantInvitations).where(eq(tenantInvitations.id, invitation.id));
+          const activated = await tx
+            .update(users)
+            .set({ status: 'active', emailVerified: true, ...(name ? { name } : {}) })
+            .where(activationTargetWhere)
+            .returning({ id: users.id });
+          if (!activated || activated.length === 0) {
+            throw new Error('ACTIVATION_UPDATE_FAILED');
+          }
+          if (activated.length) {
+            await tx.delete(sessions).where(eq(sessions.userId, targetUser.id));
+            await tx.delete(tenantInvitations).where(eq(tenantInvitations.id, invitation.id));
+          }
+        });
+      } catch (txError) {
+        errorLog('MERCHANT_ACTIVATION_TX', txError);
+        try {
+          await auth.api.requestPasswordReset({
+            body: { email: targetUser.email! },
+            headers: request.headers,
+          });
+          throw new AppError('Aktivasi akun gagal. Tautan aktivasi baru telah dikirimkan ke email Anda. Silakan gunakan tautan baru tersebut.', 400, undefined, 'ACTIVATION_FAILED_NEW_LINK_SENT');
+        } catch (resendError) {
+          if (resendError instanceof AppError && resendError.code === 'ACTIVATION_FAILED_NEW_LINK_SENT') {
+            throw resendError;
+          }
+          errorLog('MERCHANT_ACTIVATION_RESEND', resendError);
+          throw new AppError('Aktivasi akun gagal. Silakan minta admin Anda untuk mengirim ulang undangan.', 400, undefined, 'ACTIVATION_FAILED_ASK_ADMIN');
+        }
       }
     }
     await logActivity({

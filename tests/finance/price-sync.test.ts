@@ -302,7 +302,11 @@ describe('Finance Price Sync & Purchase Flow (Zero 100x Multiplier)', () => {
 
       // Update wallet balance
       mockDb.update.mockReturnValueOnce({
-        set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([{ id: 'w_batik', designerId: 'designer_batik', balance: 35000 }]),
+          }),
+        }),
       });
 
       // Insert wallet mutation
@@ -336,6 +340,34 @@ describe('Finance Price Sync & Purchase Flow (Zero 100x Multiplier)', () => {
       expect(insertedMutation).toBeDefined();
       expect(insertedMutation.amount).toBe(35000);
       expect(insertedMutation.balanceAfter).toBe(35000);
+    });
+
+    it('should deny reactivation of refunded transactions via webhook', async () => {
+      mockDb.select.mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([
+            {
+              id: 'txn_refunded_1',
+              userId: 'buyer_1',
+              type: 'template_purchase',
+              templateId: 'tpl_123',
+              amount: 50000,
+              status: 'refunded',
+              externalId: 'INV-buyer_1-refunded',
+            },
+          ]),
+        }),
+      });
+
+      const result = await transactionService.processWebhook({
+        id: 'x_hook_refund',
+        external_id: 'INV-buyer_1-refunded',
+        amount: 50000,
+        status: 'PAID',
+        paid: true,
+      });
+
+      expect(result.status).toBe('ignored');
     });
   });
 });

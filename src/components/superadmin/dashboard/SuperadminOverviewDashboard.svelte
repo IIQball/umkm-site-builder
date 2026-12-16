@@ -1,5 +1,6 @@
 <script lang="ts">
   import PeriodFilter from "@/components/common/PeriodFilter.svelte";
+  import AiDepletedBanner from "@/components/superadmin/ai-monitoring/AiDepletedBanner.svelte";
   import SuperadminKeyMetrics from "./SuperadminKeyMetrics.svelte";
   import SuperadminUserGrowthChart from "./SuperadminUserGrowthChart.svelte";
   import SuperadminRevenueChart from "./SuperadminRevenueChart.svelte";
@@ -21,6 +22,7 @@
   export let pendingTemplatesCount: number = 0;
   export let recentActivities: Array<{ id: string; action: string; userName?: string | null; createdAt: string | Date }> = [];
   export let userCreatedYear: number = new Date().getFullYear();
+  export let aiRemainingDepositUsd: number = 0;
 
   const currentYear = new Date().getFullYear();
   let selectedYear: number = currentYear;
@@ -82,6 +84,11 @@
 </script>
 
 <div class="space-y-8">
+  <AiDepletedBanner
+    remainingDepositUsd={aiRemainingDepositUsd}
+    href="/superadmin/ai-monitoring"
+  />
+
   <!-- Baris 0: Filter Periode -->
   <PeriodFilter
     {availableYears}

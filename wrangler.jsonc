@@ -6,7 +6,20 @@
   "assets": {
     "run_worker_first": [
       "/*",
+      "!/@vite/*",
+      "!/@id/*",
+      "!/src/*",
+      "!/node_modules/*",
+      "!/favicon.svg",
+      "!/icon-512x512.svg",
+      "!/icon-desktop-512.svg",
+      "!/apple-touch-icon.svg",
+      "!/og-image.png",
+      "!/site.webmanifest",
       "!/frames/frame_*.webp",
+      "!/images/*.webp",
+      "!/assets/logo/*.webp",
+      "!/assets/banks/*.svg",
       "!/assets/3d/banyuwangi_map.glb",
       "!/assets/3d/banyuwangi_map.webp"
     ]

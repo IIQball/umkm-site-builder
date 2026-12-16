@@ -1,5 +1,4 @@
 ---
-import globalCssUrl from '@/styles/global.css?url';
 import criticalCSS from '@/styles/critical.css?raw';
 import ToastContainer from '@/components/ui/ToastContainer.svelte';
 import BugReportTrigger from '@/components/common/BugReportTrigger.svelte';
@@ -81,17 +80,12 @@ const faviconType = resolvedFavicon.includes('.svg')
     {/* Inline critical CSS — immediate render above the fold */}
     <style is:inline set:html={criticalCSS} />
 
-    {/* Non-render-blocking Global CSS via preload + media switch */}
-    <link rel="preload" href={globalCssUrl} as="style" />
-    <link rel="stylesheet" href={globalCssUrl} media="print" onload="this.media='all'" />
-    <noscript>
-      <link rel="stylesheet" href={globalCssUrl} />
-    </noscript>
-    
     {/* Preconnect to external resources */}
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <slot name="head" />
 
     <!-- Anti-flicker theme script - runs before DOM renders -->
     <script is:inline>

@@ -122,6 +122,42 @@ describe('Xendit Webhook API Route', () => {
     expect(mockProcessWebhook).not.toHaveBeenCalled();
   });
 
+  it('delegates to payoutService for v3_payout.failed webhook payloads', async () => {
+    const request = new Request('http://localhost/api/webhooks/xendit', {
+      method: 'POST',
+      headers: { 'x-callback-token': 'test_token' },
+      body: JSON.stringify({
+        event: 'v3_payout.failed',
+        business_id: 'biz_123',
+        created: '2026-12-03T10:00:00.000Z',
+        data: {
+          payout_id: 'po-v3-123',
+          reference_id: 'po_123',
+          status: 'FAILED',
+          failure_code: 'INVALID_DESTINATION',
+        },
+      }),
+    });
+
+    mockSelect.mockReturnValueOnce({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue([{ id: 'po_123' }]),
+      }),
+    });
+
+    const res = (await POST({ request, locals: {} } as unknown as Parameters<typeof POST>[0])) as Response;
+    expect(res.status).toBe(200);
+    expect(mockProcessDisbursementWebhook).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'po-v3-123',
+        external_id: 'po_123',
+        status: 'FAILED',
+        failure_code: 'INVALID_DESTINATION',
+      })
+    );
+    expect(mockProcessWebhook).not.toHaveBeenCalled();
+  });
+
   it('delegates to transactionService when payload is a normal invoice', async () => {
     const request = new Request('http://localhost/api/webhooks/xendit', {
       method: 'POST',

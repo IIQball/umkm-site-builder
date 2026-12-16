@@ -3,10 +3,11 @@ import DashboardLayout from '@/layouts/DashboardLayout.astro';
 import TemplateGallery from '@/components/tenant/templates/TemplateGallery.svelte';
 import StatCard from '@/components/ui/StatCard.svelte';
 import Button from '@/components/ui/Button.svelte';
-import { getAuthenticatedUser } from '@/lib/auth';
+import { getAuthenticatedUser, isAdmin, canAdminManageTenant } from '@/lib/auth';
 import { db } from '@/lib/db/client';
-import { stores, templates } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { stores, templates, users } from '@/db/schema';
+import { resolveManagedStore } from '@/services/stores';
+import { and, eq, isNull } from 'drizzle-orm';
 
 const user = await getAuthenticatedUser(Astro.request);
 if (!user) {
@@ -17,14 +18,54 @@ if (user.role !== 'tenant' && user.role !== 'admin' && user.role !== 'superadmin
   return Astro.redirect('/dashboard');
 }
 
-const [store] = await db.select().from(stores).where(eq(stores.userId, user.id));
-if (!store) {
-  return Astro.redirect('/onboarding');
+const storeIdParam = Astro.url.searchParams.get('storeId');
+const tenantIdParam = Astro.url.searchParams.get('tenantId');
+
+let store: { id: string; userId: string; name: string; templateId: string | null } | null = null;
+let targetTenantId = user.id;
+
+if (storeIdParam) {
+  const resolved = await resolveManagedStore(user, storeIdParam, { requireOnboarded: false });
+  if (resolved.redirectTo || !resolved.store) {
+    return Astro.redirect(resolved.redirectTo || '/dashboard');
+  }
+  store = resolved.store;
+  targetTenantId = resolved.store.userId;
+} else if (tenantIdParam && (user.role === 'admin' || user.role === 'superadmin')) {
+  const [targetTenant] = await db
+    .select({ id: users.id, registeredBy: users.registeredBy })
+    .from(users)
+    .where(and(eq(users.id, tenantIdParam), isNull(users.deletedAt)))
+    .limit(1);
+
+  if (!targetTenant || !canAdminManageTenant(user, targetTenant)) {
+    return Astro.redirect(user.role === 'superadmin' ? '/superadmin' : '/admin/merchants');
+  }
+
+  targetTenantId = targetTenant.id;
+  const [tenantStore] = await db
+    .select({ id: stores.id, userId: stores.userId, name: stores.name, templateId: stores.templateId })
+    .from(stores)
+    .where(and(eq(stores.userId, targetTenant.id), isNull(stores.deletedAt)))
+    .limit(1);
+  store = tenantStore || null;
+} else if (user.role === 'tenant') {
+  const [ownStore] = await db
+    .select({ id: stores.id, userId: stores.userId, name: stores.name, templateId: stores.templateId })
+    .from(stores)
+    .where(and(eq(stores.userId, user.id), isNull(stores.deletedAt)))
+    .limit(1);
+  store = ownStore || null;
+  targetTenantId = user.id;
+} else {
+  return Astro.redirect(user.role === 'superadmin' ? '/superadmin' : '/admin/merchants');
 }
+
+const isAdminView = isAdmin(user);
 
 const approvedTemplates = await db.select()
   .from(templates)
-  .where(eq(templates.status, 'approved'));
+  .where(and(eq(templates.status, 'approved'), isNull(templates.deletedAt)));
 
 const totalTemplates = approvedTemplates.length;
 ---
@@ -33,16 +74,31 @@ const totalTemplates = approvedTemplates.length;
   <div class="min-h-full space-y-8 md:space-y-10 pb-10">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2">
       <div>
+        {isAdminView && (
+          <a
+            href="/admin/merchants"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline mb-2"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            <span>Kembali ke Merchant</span>
+          </a>
+        )}
         <h1 class="text-heading-lg text-main font-bold tracking-tight">Koleksi Template Desain</h1>
         <p class="text-body-base text-secondary mt-1 max-w-2xl leading-relaxed">
-          Pilih dan terapkan template website ke toko online UMKM Anda dengan mudah.
+          {isAdminView
+            ? store
+              ? `Lihat daftar template dan terapkan ke toko ${store.name}.`
+              : 'Lihat daftar template gratis dan milik pribadi tenant.'
+            : 'Pilih dan terapkan template website ke toko online UMKM Anda dengan mudah.'}
         </p>
       </div>
 
       <div class="flex items-center gap-2 flex-shrink-0">
         <Button
           client:load
-          href="/templates"
+          href={isAdminView ? `/templates?tenantId=${targetTenantId}` : '/templates'}
           variant="secondary"
           size="md"
           class="font-bold"
@@ -68,8 +124,8 @@ const totalTemplates = approvedTemplates.length;
       <StatCard 
         client:load
         label="Template Aktif" 
-        value={store.templateId ? 1 : 0} 
-        rawValue={store.templateId ? 1 : 0}
+        value={store?.templateId ? 1 : 0} 
+        rawValue={store?.templateId ? 1 : 0}
         icon="check_circle" 
         cardTheme="default"
         badge="Terpilih"
@@ -103,8 +159,9 @@ const totalTemplates = approvedTemplates.length;
     <div class="animate-fade-in-up delay-300">
       <TemplateGallery
         client:load
-        storeId={store.id}
-        currentTemplateId={store.templateId}
+        storeId={store?.id || ''}
+        tenantId={targetTenantId}
+        currentTemplateId={store?.templateId || ''}
       />
     </div>
   </div>

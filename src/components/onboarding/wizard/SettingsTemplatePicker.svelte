@@ -10,12 +10,32 @@
   =============================================================================
 -->
 <script lang="ts">
-  import { Check, ExternalLink, Layout } from "lucide-svelte";
+  import { onDestroy } from "svelte";
+  import { Check, ExternalLink, Layout, Clock } from "lucide-svelte";
   import type { TemplateItem } from "../onboarding.types";
+  import { createTemplateSwitchGuard, getTemplateGalleryHref } from "../onboarding.helpers";
   import { getOptimizedCloudinaryUrl } from "@/lib/cloudinary";
 
   export let templates: TemplateItem[] = [];
   export let selectedTemplateId: string = "";
+  export let storeId: string = "";
+  export let tenantId: string = "";
+
+  let cooldownSeconds = 0;
+
+  const switchGuard = createTemplateSwitchGuard((seconds) => {
+    cooldownSeconds = seconds;
+  });
+
+  function selectTemplate(templateId: string) {
+    switchGuard.attemptSwitch(selectedTemplateId, templateId, (nextId) => {
+      selectedTemplateId = nextId;
+    });
+  }
+
+  onDestroy(() => {
+    switchGuard.destroy();
+  });
 </script>
 
 <div class="p-4 sm:p-5 rounded-2xl bg-nested border border-light space-y-3">
@@ -25,26 +45,41 @@
         Pilihan Template Toko ({templates.length})
       </h3>
       <p class="text-2xs text-secondary mt-0.5 font-sans">
-        Klik template untuk melihat preview langsung landing page di sebelah kanan.
+        Menampilkan maksimal 3 template pilihan. Ingin pakai desain lain? Cek Galeri Template.
       </p>
     </div>
 
     <a
-      href="/templates"
+      href={getTemplateGalleryHref(storeId, tenantId)}
       class="inline-flex items-center gap-1 text-2xs font-semibold text-primary hover:underline shrink-0"
     >
-      <span>Katalog</span>
+      <span>Galeri Template</span>
       <ExternalLink size={11} />
     </a>
   </div>
+
+  {#if cooldownSeconds > 0}
+    <div
+      role="status"
+      class="p-2.5 rounded-xl bg-warning/10 border border-warning/30 text-2xs text-main flex items-center gap-2"
+    >
+      <Clock size={13} class="text-warning shrink-0" />
+      <span>
+        Terlalu sering mengganti template. Mohon tunggu
+        <strong class="font-bold">{cooldownSeconds} detik</strong> sebelum memilih lagi.
+      </span>
+    </div>
+  {/if}
 
   <div class="space-y-2.5 max-h-[280px] overflow-y-auto pr-1 scrollbar-thin">
     {#each templates as tpl (tpl.id)}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
-        on:click={() => (selectedTemplateId = tpl.id)}
-        class="flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-all duration-150 {selectedTemplateId ===
+        on:click={() => selectTemplate(tpl.id)}
+        class="flex items-center gap-3 p-2.5 rounded-xl border transition-all duration-150 {cooldownSeconds > 0 && selectedTemplateId !== tpl.id
+          ? 'opacity-60 cursor-not-allowed'
+          : 'cursor-pointer'} {selectedTemplateId ===
         tpl.id
           ? 'bg-primary/5 border-primary ring-1 ring-primary/20 shadow-2xs'
           : 'bg-card border-light hover:border-primary/40 hover:bg-nested/40'}"

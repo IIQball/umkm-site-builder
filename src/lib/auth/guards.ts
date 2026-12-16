@@ -37,12 +37,24 @@ export function isAuthorizedSuperAdmin(user: AuthenticatedUser | null): user is 
 
 export function canManageStore(
   user: AuthenticatedUser | null,
-  store: { userId: string; registeredBy?: string | null }
+  store: { userId: string; registeredBy?: string | null; ownerRegisteredBy?: string | null }
 ): boolean {
   if (!user || !isActive(user)) return false;
   if (user.role === 'superadmin') return true;
   if (user.role === 'tenant') return store.userId === user.id;
-  if (user.role === 'admin') return store.registeredBy === user.id;
+  if (user.role === 'admin') {
+    return store.registeredBy === user.id || store.ownerRegisteredBy === user.id;
+  }
+  return false;
+}
+
+export function canAdminManageTenant(
+  user: AuthenticatedUser | null,
+  tenant: { id: string; registeredBy?: string | null } | null | undefined
+): boolean {
+  if (!user || !isActive(user) || !tenant) return false;
+  if (user.role === 'superadmin') return true;
+  if (user.role === 'admin') return tenant.registeredBy === user.id;
   return false;
 }
 

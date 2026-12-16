@@ -20,6 +20,7 @@
   export let finalMergedConfig: TemplateConfig;
   export let activeStoreData: {
     id: string;
+    templateId?: string;
     name: string;
     subdomain: string;
     address: string;
@@ -58,7 +59,7 @@
   $: scaledWidth = Math.round(targetWidth * scaleRatio);
   $: scaledHeight = canvasHeight > 0 ? Math.round(canvasHeight * scaleRatio) : 0;
 
-  $: if (previewViewMode && previewScrollEl) {
+  $: if ((previewViewMode || activeStoreData?.templateId) && previewScrollEl) {
     previewScrollEl.scrollTop = 0;
   }
 
@@ -144,15 +145,17 @@
             class="shadow-2xl bg-canvas text-main rounded-xl border border-light overflow-hidden transition-transform duration-300 ease-out flex flex-col {isDarkPreview ? 'dark' : ''}"
             style="{effectiveCssVars}; width: {targetWidth}px; transform: scale({scaleRatio}); transform-origin: top left; position: {scaleRatio < 1 ? 'absolute' : 'relative'}; top: 0; left: 0;"
           >
-            <StorefrontDynamicPage
-              config={finalMergedConfig}
-              store={activeStoreData}
-              products={[]}
-              categories={categories.map((c) => ({ id: c.id, name: c.name, slug: c.id }))}
-              isOpen={true}
-              viewModeOverride={previewViewMode}
-              isPreview={true}
-            />
+            {#key activeStoreData?.templateId || ''}
+              <StorefrontDynamicPage
+                config={finalMergedConfig}
+                store={activeStoreData}
+                products={[]}
+                categories={categories.map((c) => ({ id: c.id, name: c.name, slug: c.id }))}
+                isOpen={true}
+                viewModeOverride={previewViewMode}
+                isPreview={true}
+              />
+            {/key}
           </div>
         </div>
       </div>

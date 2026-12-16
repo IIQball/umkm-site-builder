@@ -1,22 +1,28 @@
 ---
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
 import OnboardingWizard from "@/components/onboarding/OnboardingWizard.svelte";
-import { getAuthenticatedUser, canManageStore } from "@/lib/auth";
+import { getAuthenticatedUser, canManageStore, canAdminManageTenant } from "@/lib/auth";
 import { getMaxStoreBranches } from "@/services/finance";
 import { db } from "@/db";
 import {
   stores,
+  users,
   businessCategories,
   templates,
   userTemplates,
   templateCategories,
+  products,
+  storeCategories,
 } from "@/db/schema";
 import { eq, and, isNull, desc, asc, sql } from "drizzle-orm";
 import type {
   ExistingStoreData,
   RegionData,
 } from "@/components/onboarding/onboarding.types";
-import { DEFAULT_TEMPLATE_ID } from "@/schemas";
+import {
+  MAX_ONBOARDING_TEMPLATES,
+  selectOnboardingTemplates,
+} from "@/components/onboarding/onboarding.helpers";
 
 const user = await getAuthenticatedUser(Astro.request);
 if (!user) return Astro.redirect("/auth/login");
@@ -43,13 +49,23 @@ if (storeIdParam) {
   store = await db.query.stores.findFirst({
     where: and(eq(stores.id, storeIdParam), isNull(stores.deletedAt)),
     with: {
+      owner: {
+        columns: { registeredBy: true },
+      },
       registrar: {
         columns: { name: true },
       },
     },
   });
 
-  if (!store || !canManageStore(user, store)) {
+  if (
+    !store ||
+    !canManageStore(user, {
+      userId: store.userId,
+      registeredBy: store.registeredBy,
+      ownerRegisteredBy: store.owner?.registeredBy ?? null,
+    })
+  ) {
     return Astro.redirect(isAdminOrSuper ? "/admin/merchants" : "/dashboard");
   }
   targetUserId = store.userId;
@@ -58,15 +74,38 @@ if (storeIdParam) {
     return Astro.redirect("/dashboard");
   }
 
+  const targetTenant = await db.query.users.findFirst({
+    where: and(eq(users.id, tenantIdParam), isNull(users.deletedAt)),
+    columns: { id: true, registeredBy: true },
+  });
+
+  if (isAdminOrSuper && !canAdminManageTenant(user, targetTenant)) {
+    return Astro.redirect("/admin/merchants");
+  }
+
   targetUserId = tenantIdParam;
   store = await db.query.stores.findFirst({
     where: and(eq(stores.userId, tenantIdParam), isNull(stores.deletedAt)),
     with: {
+      owner: {
+        columns: { registeredBy: true },
+      },
       registrar: {
         columns: { name: true },
       },
     },
   });
+
+  if (
+    store &&
+    !canManageStore(user, {
+      userId: store.userId,
+      registeredBy: store.registeredBy,
+      ownerRegisteredBy: store.owner?.registeredBy ?? targetTenant?.registeredBy ?? null,
+    })
+  ) {
+    return Astro.redirect(isAdminOrSuper ? "/admin/merchants" : "/dashboard");
+  }
 } else {
   // Tenant viewing own store
   store = await db.query.stores.findFirst({
@@ -86,6 +125,25 @@ const managedByAdmin =
     ? { name: store.registrar.name }
     : null;
 
+let hasProducts = false;
+let hasProductCategories = false;
+if (store?.id) {
+  const [existingProduct, existingCategory] = await Promise.all([
+    db
+      .select({ id: products.id })
+      .from(products)
+      .where(and(eq(products.storeId, store.id), isNull(products.deletedAt)))
+      .limit(1),
+    db
+      .select({ id: storeCategories.id })
+      .from(storeCategories)
+      .where(and(eq(storeCategories.storeId, store.id), isNull(storeCategories.deletedAt)))
+      .limit(1),
+  ]);
+  hasProducts = existingProduct.length > 0;
+  hasProductCategories = existingCategory.length > 0;
+}
+
 const existingStoreData: ExistingStoreData | null = store
   ? {
       id: store.id,
@@ -101,6 +159,8 @@ const existingStoreData: ExistingStoreData | null = store
       waCheckoutTemplate: (customization.waCheckoutTemplate as string) || null,
       status: store.status,
       registeredByName: managedByAdmin?.name || null,
+      hasProducts,
+      hasProductCategories,
       customization: (store.customization as Record<string, unknown>) || null,
     }
   : null;
@@ -130,56 +190,68 @@ const ownedTemplates = await db
   .from(userTemplates)
   .innerJoin(templates, eq(userTemplates.templateId, templates.id))
   .leftJoin(templateCategories, eq(templates.categoryId, templateCategories.id))
-  .where(eq(userTemplates.userId, targetUserId))
+  .where(
+    and(
+      eq(userTemplates.userId, targetUserId),
+      eq(templates.status, "approved"),
+      isNull(templates.deletedAt),
+    ),
+  )
   .orderBy(desc(userTemplates.acquiredAt))
   .limit(6);
 
-let availableTemplates = ownedTemplates;
+let activeTpl: (typeof ownedTemplates)[number] | null = null;
 
-// If active store template is not in owned list, fetch and prepend it
+// If active store template is not in owned list, fetch it for edit continuity
 if (
   store?.templateId &&
-  !availableTemplates.some((t) => t.id === store.templateId)
+  !ownedTemplates.some((t) => t.id === store.templateId)
 ) {
-  const [activeTpl] = await db
-    .select({ ...templateSelectShape, isOwned: sql<boolean>`true` })
-    .from(templates)
-    .leftJoin(
-      templateCategories,
-      eq(templates.categoryId, templateCategories.id),
-    )
-    .where(eq(templates.id, store.templateId))
-    .limit(1);
-
-  if (activeTpl) {
-    availableTemplates = [activeTpl, ...availableTemplates];
-  }
-}
-
-// Fallback to free or approved templates if none owned
-if (availableTemplates.length === 0) {
-  const freeTemplates = await db
+  const [foundActive] = await db
     .select({ ...templateSelectShape, isOwned: sql<boolean>`false` })
     .from(templates)
     .leftJoin(
       templateCategories,
       eq(templates.categoryId, templateCategories.id),
     )
-    .where(
-      and(
-        eq(templates.price, 0),
-        eq(templates.status, "approved"),
-        isNull(templates.deletedAt),
-      ),
-    )
-    .orderBy(desc(templates.createdAt))
-    .limit(3);
+    .where(and(eq(templates.id, store.templateId), isNull(templates.deletedAt)))
+    .limit(1);
 
-  availableTemplates = freeTemplates;
+  if (foundActive) {
+    activeTpl = foundActive;
+  }
 }
 
+const currentCount = ownedTemplates.length + (activeTpl ? 1 : 0);
+const freeTemplates =
+  currentCount < MAX_ONBOARDING_TEMPLATES
+    ? await db
+        .select({ ...templateSelectShape, isOwned: sql<boolean>`false` })
+        .from(templates)
+        .leftJoin(
+          templateCategories,
+          eq(templates.categoryId, templateCategories.id),
+        )
+        .where(
+          and(
+            eq(templates.price, 0),
+            eq(templates.status, "approved"),
+            isNull(templates.deletedAt),
+          ),
+        )
+        .orderBy(desc(templates.createdAt))
+        .limit(MAX_ONBOARDING_TEMPLATES + ownedTemplates.length)
+    : [];
+
+let availableTemplates = selectOnboardingTemplates({
+  ownedTemplates,
+  activeTemplate: activeTpl,
+  freeTemplates,
+  limit: MAX_ONBOARDING_TEMPLATES,
+});
+
 if (availableTemplates.length === 0) {
-  const anyTemplates = await db
+  const fallbackTemplates = await db
     .select({ ...templateSelectShape, isOwned: sql<boolean>`false` })
     .from(templates)
     .leftJoin(
@@ -188,35 +260,14 @@ if (availableTemplates.length === 0) {
     )
     .where(and(eq(templates.status, "approved"), isNull(templates.deletedAt)))
     .orderBy(desc(templates.createdAt))
-    .limit(3);
+    .limit(MAX_ONBOARDING_TEMPLATES);
 
-  availableTemplates = anyTemplates;
-}
-
-// Ensure default universal template is always present at top for new store setups
-if (!store?.templateId) {
-  const [defaultTpl] = await db
-    .select({ ...templateSelectShape, isOwned: sql<boolean>`true` })
-    .from(templates)
-    .leftJoin(
-      templateCategories,
-      eq(templates.categoryId, templateCategories.id),
-    )
-    .where(
-      and(
-        eq(templates.id, DEFAULT_TEMPLATE_ID),
-        eq(templates.status, "approved"),
-        isNull(templates.deletedAt),
-      ),
-    )
-    .limit(1);
-
-  if (defaultTpl) {
-    availableTemplates = [
-      defaultTpl,
-      ...availableTemplates.filter((t) => t.id !== defaultTpl.id),
-    ];
-  }
+  availableTemplates = selectOnboardingTemplates({
+    ownedTemplates: [],
+    freeTemplates: [],
+    fallbackTemplates,
+    limit: MAX_ONBOARDING_TEMPLATES,
+  });
 }
 
 const pageTitle = isEdit

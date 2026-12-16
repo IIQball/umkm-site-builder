@@ -45,23 +45,44 @@ describe('store-template.service', () => {
     });
 
     it('throws STORE_FORBIDDEN if store belongs to different user', async () => {
-      (db.select as Mock).mockReturnValueOnce(
-        mockSelectChain([{ id: 'store-1', userId: 'user-other', templateId: null }])
-      );
+      (db.select as Mock)
+        .mockReturnValueOnce(
+          mockSelectChain([{ id: 'store-1', userId: 'user-other', registeredBy: null, templateId: null }])
+        )
+        .mockReturnValueOnce(mockSelectChain([{ registeredBy: null }]));
 
       await expect(
         validateTemplateOwnership('store-1', 'tpl-1', 'user-1')
       ).rejects.toThrow(AppError);
 
       try {
-        (db.select as Mock).mockReturnValueOnce(
-          mockSelectChain([{ id: 'store-1', userId: 'user-other', templateId: null }])
-        );
+        (db.select as Mock)
+          .mockReturnValueOnce(
+            mockSelectChain([{ id: 'store-1', userId: 'user-other', registeredBy: null, templateId: null }])
+          )
+          .mockReturnValueOnce(mockSelectChain([{ registeredBy: null }]));
         await validateTemplateOwnership('store-1', 'tpl-1', 'user-1');
       } catch (e) {
         expect((e as AppError).code).toBe('STORE_FORBIDDEN');
         expect((e as AppError).status).toBe(403);
       }
+    });
+
+    it('allows assisting admin who registered tenant owner even when store.registeredBy is null', async () => {
+      (db.select as Mock)
+        .mockReturnValueOnce(
+          mockSelectChain([{ id: 'store-1', userId: 'tenant-1', registeredBy: null, templateId: null }])
+        )
+        .mockReturnValueOnce(mockSelectChain([{ registeredBy: 'admin-1' }]))
+        .mockReturnValueOnce(
+          mockSelectChain([
+            { id: 'tpl-free', name: 'Free Theme', price: 0, config: {}, status: 'approved' },
+          ])
+        );
+
+      const result = await validateTemplateOwnership('store-1', 'tpl-free', 'admin-1');
+      expect(result.owned).toBe(true);
+      expect(result.store.id).toBe('store-1');
     });
 
     it('throws TEMPLATE_NOT_FOUND if template not found or not approved', async () => {

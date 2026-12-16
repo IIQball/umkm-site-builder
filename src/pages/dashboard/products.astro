@@ -3,57 +3,66 @@ import DashboardLayout from '@/layouts/DashboardLayout.astro';
 import ProductTable from '@/components/tenant/products/ProductTable.svelte';
 import Button from '@/components/ui/Button.svelte';
 import { db } from '@/lib/db/client';
-import { storeCategories, stores } from '@/db/schema';
+import { storeCategories } from '@/db/schema';
 import { eq, isNull, and } from 'drizzle-orm';
-import { getAuthenticatedUser, canManageStore } from '@/lib/auth';
-import { isStoreFullyOnboarded } from '@/services/stores';
+import { getAuthenticatedUser, isAdmin } from '@/lib/auth';
+import { resolveManagedStore } from '@/services/stores';
 
 const user = await getAuthenticatedUser(Astro.request);
 if (!user) return Astro.redirect('/auth/login');
 
 const storeIdParam = Astro.url.searchParams.get('storeId');
-
-const userStores = storeIdParam
-  ? await db.select()
-      .from(stores)
-      .where(and(eq(stores.id, storeIdParam), isNull(stores.deletedAt)))
-      .limit(1)
-  : await db.select()
-      .from(stores)
-      .where(and(eq(stores.userId, user.id), isNull(stores.deletedAt)))
-      .limit(1);
-
-if (storeIdParam && userStores.length > 0 && !canManageStore(user, userStores[0])) {
-  return Astro.redirect(user.role === 'admin' ? '/admin' : '/dashboard');
+const { store: targetStore, redirectTo } = await resolveManagedStore(user, storeIdParam);
+if (redirectTo || !targetStore) {
+  return Astro.redirect(redirectTo || '/dashboard');
 }
 
-const hasStore = userStores.length > 0;
-if (!hasStore || !isStoreFullyOnboarded(userStores[0])) {
-  return Astro.redirect('/onboarding');
-}
-const STORE_ID = userStores[0].id;
+const STORE_ID = targetStore.id;
+const isAdminView = isAdmin(user);
 
-const categories = hasStore 
-  ? await db.select()
-      .from(storeCategories)
-      .where(and(
-        eq(storeCategories.storeId, STORE_ID!), 
-        isNull(storeCategories.deletedAt)
-      ))
-  : [];
-
-
-
+const categories = await db
+  .select()
+  .from(storeCategories)
+  .where(and(
+    eq(storeCategories.storeId, STORE_ID),
+    isNull(storeCategories.deletedAt)
+  ));
 ---
 
 <DashboardLayout title="Manajemen Produk" breadcrumb="Produk">
   <div class="min-h-full space-y-8 md:space-y-10 pb-10">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2">
       <div>
+        {isAdminView && (
+          <a
+            href="/admin/merchants"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline mb-2"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            <span>Kembali ke Merchant</span>
+          </a>
+        )}
         <h1 class="text-heading-lg font-bold tracking-tight text-main">Manajemen Produk</h1>
-        <p class="text-body-base text-secondary mt-1 max-w-2xl leading-relaxed">Kelola daftar produk, varian, dan harga untuk toko Anda.</p>
+        <p class="text-body-base text-secondary mt-1 max-w-2xl leading-relaxed">
+          {isAdminView
+            ? `Kelola daftar produk, varian, dan harga untuk toko ${targetStore.name}.`
+            : 'Kelola daftar produk, varian, dan harga untuk toko Anda.'}
+        </p>
       </div>
-      {hasStore ? (
+      <div class="flex items-center gap-2.5 flex-shrink-0">
+        {isAdminView && (
+          <Button
+            client:load
+            href={`/dashboard/categories?storeId=${STORE_ID}`}
+            variant="secondary"
+            size="md"
+            class="font-bold"
+          >
+            <span>Kelola Kategori</span>
+          </Button>
+        )}
         <Button
           client:load
           id="add-product-btn"
@@ -64,9 +73,9 @@ const categories = hasStore
           <span class="material-symbols-outlined text-base">add</span>
           <span>Tambah Produk</span>
         </Button>
-      ) : null}
+      </div>
     </div>
-    
+
     <script>
       document.addEventListener('DOMContentLoaded', () => {
         const btn = document.getElementById('add-product-btn');
@@ -78,25 +87,8 @@ const categories = hasStore
       });
     </script>
 
-    <div class="animate-fade-in-up {hasStore ? 'delay-300' : 'delay-100'}">
-      {hasStore ? (
-        <ProductTable client:load storeId={STORE_ID!} categories={categories} maxProducts={userStores[0].maxProducts ?? 10} />
-      ) : (
-        <div class="bg-card border border-light shadow-sm rounded-2xl overflow-hidden p-6 text-center py-12">
-          <span class="material-symbols-outlined text-6xl text-muted/30 mb-4">store_off</span>
-          <h3 class="text-lg font-bold text-main mb-2">Toko Belum Diatur</h3>
-          <p class="text-secondary mb-6">Anda belum memiliki toko yang aktif. Silakan buat atau atur toko Anda terlebih dahulu.</p>
-          <Button
-            client:load
-            href="/dashboard/store"
-            variant="primary"
-            size="md"
-            class="font-bold"
-          >
-            Atur Toko Sekarang
-          </Button>
-        </div>
-      )}
+    <div class="animate-fade-in-up delay-300">
+      <ProductTable client:load storeId={STORE_ID} categories={categories} maxProducts={targetStore.maxProducts ?? 10} />
     </div>
   </div>
 </DashboardLayout>

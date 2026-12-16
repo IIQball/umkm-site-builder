@@ -5,7 +5,7 @@ import * as authLib from '@/lib/auth';
 import { xenditClient } from '@/lib/finance/xendit';
 
 vi.mock('@/lib/db/client', () => {
-  const limitFn = vi.fn().mockResolvedValue([{ id: 'user_1', email: 'user@example.com', adminServiceFee: 5000 }]);
+  const limitFn = vi.fn().mockResolvedValue([{ id: 'user_1', email: 'user@example.com', adminServiceFee: 5000, registeredBy: 'admin_1' }]);
   const mockDb = {
     select: vi.fn().mockReturnValue({
       from: vi.fn().mockReturnValue({
@@ -411,5 +411,31 @@ describe('POST /api/transactions/template-purchase', () => {
     const body = await res.json();
     expect(body.success).toBe(false);
     expect(body.meta.code).toBe('TENANT_REQUIRED');
+  });
+
+  it('should return 403 when admin tries to purchase template for non-registered tenant', async () => {
+    mockGetAuthUser.mockResolvedValue({
+      id: 'admin_other',
+      name: 'Admin Lain',
+      email: 'admin-other@example.com',
+      role: 'admin',
+      status: 'active',
+    });
+
+    const request = new Request('http://localhost:4321/api/transactions/template-purchase', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ templateId: 'tpl_paid', tenantId: 'tenant_1' }),
+    });
+
+    const res = (await POST({
+      request,
+      params: {},
+    } as unknown as Parameters<typeof POST>[0])) as Response;
+
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.success).toBe(false);
+    expect(body.meta.code).toBe('FORBIDDEN');
   });
 });

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import type { APIContext } from 'astro';
 import { GET, POST, PATCH, DELETE } from '../../../src/pages/api/categories/index';
 import { db } from '../../../src/db';
+import { getAuthenticatedUser } from '../../../src/lib/auth';
 
 vi.mock('../../../src/db', () => ({
   db: {
@@ -178,5 +179,52 @@ describe('Categories API', () => {
     const response = (await DELETE(context)) as Response;
 
     expect(response.status).toBe(200);
+  });
+
+  it('POST allows registering admin and rejects non-registering admin with 403', async () => {
+    (getAuthenticatedUser as unknown as Mock).mockResolvedValueOnce({
+      id: 'admin-1',
+      role: 'admin',
+      status: 'active',
+    });
+    (db.select as unknown as Mock).mockImplementation((opts) => {
+      if (opts && opts.count) {
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([{ count: 0 }]),
+          }),
+        };
+      }
+      return {
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([{ id: 's1', userId: 'u1', registeredBy: 'admin-1', maxCategories: 5 }]),
+          }),
+        }),
+      };
+    });
+    (db.query.storeCategories.findFirst as unknown as Mock).mockResolvedValue(null);
+    (db.insert as unknown as Mock).mockReturnValue({
+      values: vi.fn().mockResolvedValue({}),
+    });
+
+    const allowedReq = new Request('http://localhost/api/categories', {
+      method: 'POST',
+      body: JSON.stringify({ storeId: 's1', name: 'Minuman', slug: 'minuman' }),
+    });
+    const allowedRes = (await POST({ request: allowedReq, url: new URL(allowedReq.url), params: {} } as unknown as APIContext)) as Response;
+    expect(allowedRes.status).toBe(201);
+
+    (getAuthenticatedUser as unknown as Mock).mockResolvedValueOnce({
+      id: 'admin-2',
+      role: 'admin',
+      status: 'active',
+    });
+    const forbiddenReq = new Request('http://localhost/api/categories', {
+      method: 'POST',
+      body: JSON.stringify({ storeId: 's1', name: 'Makanan', slug: 'makanan' }),
+    });
+    const forbiddenRes = (await POST({ request: forbiddenReq, url: new URL(forbiddenReq.url), params: {} } as unknown as APIContext)) as Response;
+    expect(forbiddenRes.status).toBe(403);
   });
 });

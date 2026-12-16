@@ -2,44 +2,67 @@
 import DashboardLayout from '@/layouts/DashboardLayout.astro';
 
 import Button from '@/components/ui/Button.svelte';
-import { getAuthenticatedUser } from '@/lib/auth';
-import { db, stores } from '@/db';
-import { eq, and, isNull } from 'drizzle-orm';
-import { isStoreFullyOnboarded } from '@/services/stores';
+import { getAuthenticatedUser, isAdmin } from '@/lib/auth';
+import { resolveManagedStore } from '@/services/stores';
 import CategoryManager from '@/components/tenant/categories/CategoryManager.svelte';
 
 const user = await getAuthenticatedUser(Astro.request);
-if (!user) return Astro.redirect("/auth/login");
-if (user.role !== "tenant") return Astro.redirect("/dashboard");
+if (!user) return Astro.redirect('/auth/login');
 
-const userStore = await db.query.stores.findFirst({
-  where: and(eq(stores.userId, user.id), isNull(stores.deletedAt)),
-});
-
-if (!isStoreFullyOnboarded(userStore)) {
-  return Astro.redirect('/onboarding');
+const storeIdParam = Astro.url.searchParams.get('storeId');
+const { store: userStore, redirectTo } = await resolveManagedStore(user, storeIdParam);
+if (redirectTo || !userStore) {
+  return Astro.redirect(redirectTo || '/dashboard');
 }
+
+const isAdminView = isAdmin(user);
 ---
 
 <DashboardLayout title="Kategori Produk" breadcrumb="Kategori">
   <div class="min-h-full space-y-8 md:space-y-10 pb-10">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2">
       <div>
+        {isAdminView && (
+          <a
+            href="/admin/merchants"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline mb-2"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            <span>Kembali ke Merchant</span>
+          </a>
+        )}
         <h1 class="text-heading-lg font-bold tracking-tight text-main">Manajemen Kategori</h1>
         <p class="text-body-base text-secondary mt-1 max-w-2xl leading-relaxed">
-          Kelola daftar kategori produk dan organisir inventory toko Anda.
+          {isAdminView
+            ? `Kelola kategori produk untuk toko ${userStore.name}.`
+            : 'Kelola daftar kategori produk dan organisir inventory toko Anda.'}
         </p>
       </div>
-      <Button
-        client:load
-        id="add-category-btn"
-        variant="primary"
-        size="md"
-        class="font-bold flex-shrink-0"
-      >
-        <span class="material-symbols-outlined text-base">add</span>
-        <span>Tambah Kategori</span>
-      </Button>
+      <div class="flex items-center gap-2.5 flex-shrink-0">
+        {isAdminView && (
+          <Button
+            client:load
+            href={`/dashboard/products?storeId=${userStore.id}`}
+            variant="secondary"
+            size="md"
+            class="font-bold"
+          >
+            <span>Kelola Produk</span>
+          </Button>
+        )}
+        <Button
+          client:load
+          id="add-category-btn"
+          variant="primary"
+          size="md"
+          class="font-bold flex-shrink-0"
+        >
+          <span class="material-symbols-outlined text-base">add</span>
+          <span>Tambah Kategori</span>
+        </Button>
+      </div>
     </div>
 
     <script>
@@ -53,14 +76,12 @@ if (!isStoreFullyOnboarded(userStore)) {
       });
     </script>
 
-
-
     <div class="animate-fade-in-up delay-300">
-      <CategoryManager 
-        client:load 
-        storeId={userStore?.id || ''} 
-        storeName={userStore?.name || 'Toko Anda'}
-        maxCategories={userStore?.maxCategories ?? 5}
+      <CategoryManager
+        client:load
+        storeId={userStore.id}
+        storeName={userStore.name || 'Toko Anda'}
+        maxCategories={userStore.maxCategories ?? 5}
       />
     </div>
   </div>

@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { db, users, sessions, tenantInvitations, activityLogs, adminWhitelist, designers, wallets } from '@/db/index';
 import { getAuthenticatedUser, isAuthorizedAdmin, auth } from '@/lib/auth';
+import { attachInternalSignupRole } from '@/lib/auth/internal-role';
 import { manualUserRegistrationSchema } from '@/schemas/admin';
 import { handleApiRoute, jsonSuccess, validate, AppError } from '@/lib/utils';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -96,7 +97,7 @@ export const POST: APIRoute = async (context): Promise<Response> => {
           password: finalPassword as string,
         },
         // Empty Headers so it doesn't set cookies on the admin's browser session
-        headers: new Headers()
+        headers: attachInternalSignupRole(new Headers(), validated.role),
       }) as unknown as { user?: { id: string } };
       
       if (res && res.user) {
@@ -157,7 +158,7 @@ export const POST: APIRoute = async (context): Promise<Response> => {
         await db.insert(activityLogs).values({
           id: crypto.randomUUID(),
           userId: user.id,
-          action: `Register ${validated.role === 'admin' ? 'Admin' : 'Merchant'}`,
+          action: `Register ${validated.role === 'admin' ? 'Admin' : validated.role === 'designer' ? 'Designer' : 'Merchant'}`,
           details: { email: validated.email, targetRole: validated.role },
         });
 

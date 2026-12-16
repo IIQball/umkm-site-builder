@@ -1,9 +1,9 @@
 import type { APIRoute } from 'astro';
 import { db } from '@/db';
-import { stores, templates } from '@/db/schema';
+import { stores, templates, users } from '@/db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
 import { OnboardStoreInput } from '@/lib/stores/schemas';
-import { getAuthenticatedUser } from '@/lib/auth';
+import { getAuthenticatedUser, canAdminManageTenant } from '@/lib/auth';
 import { getMaxStoreBranches } from '@/services/finance';
 import { canOnboardMerchant, hasExistingStore, isSubdomainTaken } from '@/services/stores';
 import { ZodError } from 'zod';
@@ -44,7 +44,21 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     const targetUserId = (isAdminOrSuper && tenantId) ? tenantId : user.id;
-    const registeredBy = isAdminOrSuper ? user.id : null;
+    const [targetUser] = await db
+      .select({ id: users.id, registeredBy: users.registeredBy })
+      .from(users)
+      .where(and(eq(users.id, targetUserId), isNull(users.deletedAt)))
+      .limit(1);
+
+    if (!targetUser) {
+      return jsonError('Akun tenant tidak ditemukan', 404, undefined, 'NOT_FOUND');
+    }
+
+    if (isAdminOrSuper && !canAdminManageTenant(user, targetUser)) {
+      return jsonError('Anda hanya dapat mengelola toko milik tenant yang Anda daftarkan', 403, undefined, 'FORBIDDEN');
+    }
+
+    const registeredBy = isAdminOrSuper ? user.id : (targetUser.registeredBy ?? null);
     const lastEditedBy = user.id;
 
     if (await hasExistingStore(targetUserId)) {

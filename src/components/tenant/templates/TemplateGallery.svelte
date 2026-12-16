@@ -6,6 +6,7 @@
   import { apiFetch } from '@/lib/api/parse-response';
 
   export let storeId = '';
+  export let tenantId = '';
   export let currentTemplateId = '';
 
   type TemplateItem = {
@@ -41,8 +42,13 @@
     loading = true;
     error = '';
     try {
+      const query = storeId
+        ? `?storeId=${encodeURIComponent(storeId)}`
+        : tenantId
+          ? `?tenantId=${encodeURIComponent(tenantId)}`
+          : '';
       const res = await apiFetch<TemplateItem[] | { templates?: TemplateItem[] }>(
-        '/api/tenant/templates',
+        `/api/tenant/templates${query}`,
         { fallbackError: 'Gagal memuat template milik Anda' }
       );
       if (!res.success) {
@@ -131,7 +137,7 @@
         </p>
       </div>
       <div class="pt-2 flex justify-center">
-        <Button href="/templates" variant="primary" size="md" className="font-bold">
+        <Button href={tenantId ? `/templates?tenantId=${tenantId}` : '/templates'} variant="primary" size="md" className="font-bold">
           <Palette size={16} />
           <span>Jelajahi Marketplace Template</span>
         </Button>
@@ -203,7 +209,18 @@
 
               <!-- Card Actions -->
               <div class="pt-2 border-t border-light">
-                {#if isActive}
+                {#if !storeId}
+                  <Button
+                    href={tenantId ? `/onboarding?tenantId=${tenantId}` : '/onboarding'}
+                    variant="secondary"
+                    size="sm"
+                    fullWidth
+                    className="font-bold text-xs"
+                  >
+                    <Store size={14} />
+                    <span>Setup Toko untuk Pakai</span>
+                  </Button>
+                {:else if isActive}
                   <Button
                     variant="secondary"
                     size="sm"

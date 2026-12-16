@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { and, eq, gt } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
+import { attachInternalSignupRole } from '@/lib/auth/internal-role';
 import { db, users, verifications, designers, wallets } from '@/db';
 import { handleApiRoute, jsonError, jsonSuccess, parseJsonBody } from '@/lib/utils/api-handler';
 
@@ -21,7 +22,10 @@ export const POST: APIRoute = async ({ request }) => handleApiRoute(async () => 
     eq(verifications.identifier, `signup:${email}`), eq(verifications.value, proof), gt(verifications.expiresAt, new Date())
   )).returning({ id: verifications.id });
   if (!consumed.length) return jsonError('Verifikasi email diperlukan', 403, undefined, 'FORBIDDEN');
-  const result = await auth.api.signUpEmail({ body: { email, name, password }, headers: new Headers() });
+  const result = await auth.api.signUpEmail({
+    body: { email, name, password },
+    headers: attachInternalSignupRole(new Headers(), role),
+  });
   await db.update(users).set({ emailVerified: true, role }).where(eq(users.id, result.user.id));
   if (role === 'designer') {
     await db.insert(designers).values({ userId: result.user.id, isVerified: true }).onConflictDoNothing();

@@ -87,6 +87,9 @@ export const POST: APIRoute = async ({ request }) => {
             .set({ status: 'active', emailVerified: true, ...(name ? { name } : {}) })
             .where(activationTargetWhere)
             .returning({ id: users.id });
+          if (!activated || activated.length === 0) {
+            throw new Error('ACTIVATION_UPDATE_FAILED');
+          }
           if (activated.length) {
             await tx.delete(sessions).where(eq(sessions.userId, targetUser.id));
             await tx.delete(tenantInvitations).where(eq(tenantInvitations.id, invitation.id));

@@ -9,7 +9,6 @@ import { xenditClient } from '@/lib/finance/xendit';
 import type { AuthenticatedUser } from '@/types';
 
 type CommissionPayload = { totalAmount?: number; platformFee?: number; designerAmount?: number };
-type WalletUpdatePayload = { balance?: number };
 type MutationPayload = { amount?: number; balanceAfter?: number; type?: string };
 
 vi.mock('@/lib/db/client', () => {
@@ -169,8 +168,7 @@ describe('E2E Template Marketplace Flow', () => {
     mockInsert.mockReturnValueOnce({ values: vi.fn().mockImplementation((payload: CommissionPayload) => { recordedCommissionPayload = payload; return Promise.resolve(undefined); }) });
     mockSelect.mockReturnValueOnce({ from: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValueOnce([{ id: 'w_virda', designerId: 'designer_1', balance: 50000 }]) }) }) });
 
-    let recordedWalletUpdate: WalletUpdatePayload = {};
-    mockUpdate.mockReturnValueOnce({ set: vi.fn().mockImplementation((payload: WalletUpdatePayload) => { recordedWalletUpdate = payload; return { where: vi.fn().mockResolvedValueOnce(undefined) }; }) });
+    mockUpdate.mockReturnValueOnce({ set: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValueOnce([{ id: 'w_virda', designerId: 'designer_1', balance: 210000 }]) }) }) });
 
     let recordedMutationPayload: MutationPayload = {};
     mockInsert.mockReturnValueOnce({ values: vi.fn().mockImplementation((payload: MutationPayload) => { recordedMutationPayload = payload; return { returning: vi.fn().mockResolvedValueOnce([{ id: 'wm_e2e_1', walletId: 'w_virda', type: 'CREDIT', amount: 160000, balanceAfter: 210000 }]) }; }) });
@@ -191,7 +189,7 @@ describe('E2E Template Marketplace Flow', () => {
     expect(recordedCommissionPayload.totalAmount).toBe(200000);
     expect(recordedCommissionPayload.platformFee).toBe(40000);
     expect(recordedCommissionPayload.designerAmount).toBe(160000);
-    expect(recordedWalletUpdate.balance).toBe(210000);
+    // Wallet credit uses an atomic SQL increment, so the ledger payload carries the resulting balance
     expect(recordedMutationPayload.amount).toBe(160000);
     expect(recordedMutationPayload.balanceAfter).toBe(210000);
     expect(recordedMutationPayload.type).toBe('CREDIT');

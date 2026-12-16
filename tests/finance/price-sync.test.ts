@@ -302,7 +302,11 @@ describe('Finance Price Sync & Purchase Flow (Zero 100x Multiplier)', () => {
 
       // Update wallet balance
       mockDb.update.mockReturnValueOnce({
-        set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([{ id: 'w_batik', designerId: 'designer_batik', balance: 35000 }]),
+          }),
+        }),
       });
 
       // Insert wallet mutation

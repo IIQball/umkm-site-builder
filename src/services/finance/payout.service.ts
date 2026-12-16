@@ -109,8 +109,9 @@ export async function createXenditDisbursement(payoutRequestId: string): Promise
     throw new AppError('Bank account not found', 404, undefined, 'BANK_ACCOUNT_NOT_FOUND');
   }
 
+  let result: Awaited<ReturnType<typeof xenditClient.createDisbursement>>;
   try {
-    const result = await xenditClient.createDisbursement({
+    result = await xenditClient.createDisbursement({
       externalId: payout.id,
       amount: payout.amount,
       bankCode: bankAcc.bankCode || bankAcc.bankName,
@@ -118,22 +119,6 @@ export async function createXenditDisbursement(payoutRequestId: string): Promise
       accountNumber: bankAcc.accountNumber,
       description: `Penarikan Dana Desainer - ${payout.id}`,
     });
-
-    await db
-      .update(payoutRequests)
-      .set({
-        xenditPayoutId: result.id,
-        gatewayReference: result.externalId || payout.id,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, 'processing')));
-
-    if (result.id) {
-      await db
-        .update(walletMutations)
-        .set({ referenceId: result.id })
-        .where(eq(walletMutations.referenceId, payout.id));
-    }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown Xendit error';
     const ownerUserId = payout.userId;
@@ -184,6 +169,27 @@ export async function createXenditDisbursement(payoutRequestId: string): Promise
       throw error;
     }
     throw new AppError(errorMessage, 400, 'XENDIT_DISBURSEMENT_ERROR');
+  }
+
+  // Bookkeeping only — the gateway already moved the money, so a failure here
+  // must never trigger the refund path above.
+  try {
+    await db
+      .update(payoutRequests)
+      .set({
+        xenditPayoutId: result.id,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, 'processing')));
+
+    if (result.id) {
+      await db
+        .update(walletMutations)
+        .set({ referenceId: result.id })
+        .where(eq(walletMutations.referenceId, payout.id));
+    }
+  } catch (bookkeepingError) {
+    console.error('[payout.createXenditDisbursement] Post-disbursement bookkeeping failed:', bookkeepingError);
   }
 }
 

@@ -63,7 +63,9 @@
   $: tagline = props?.tagline || props?.description || store?.customization?.tagline || DEFAULT_TAGLINE;
   $: address = store?.address || props?.address || store?.customization?.address || DEFAULT_ADDRESS;
   $: storeHours = store?.customization?.storeHours || store?.storeHours || (props?.storeHours as string) || DEFAULT_STORE_HOURS;
-  $: rawWaNumber = store?.waNumber || props?.whatsappNumber || DEFAULT_WA_NUMBER;
+  $: rawWaNumber = isLiveStorefront
+    ? (store?.waNumber || (props?.whatsappNumber as string) || '')
+    : (store?.waNumber || (props?.whatsappNumber as string) || DEFAULT_WA_NUMBER);
   $: whatsappNumber = rawWaNumber;
   $: whatsappLink = buildWhatsAppFooterLink(rawWaNumber, brandName, undefined, isLiveStorefront);
 
@@ -81,7 +83,9 @@
     ? props.socialLinks
     : Array.isArray(store?.customization?.socialLinks) && store?.customization?.socialLinks.length > 0
       ? store.customization.socialLinks
-      : DEFAULT_SOCIAL_LINKS) as FooterSocialLink[];
+      : isLiveStorefront
+        ? []
+        : DEFAULT_SOCIAL_LINKS) as FooterSocialLink[];
 
   $: copyrightText = formatCopyrightText(props?.copyrightText, brandName);
 

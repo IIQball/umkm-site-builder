@@ -180,16 +180,8 @@ export const POST: APIRoute = async (context): Promise<Response> => {
         throw txError;
       }
 
-      // 5. Initiate external disbursement AND mark payout as pending on gateway reference
+      // 5. Initiate external disbursement (gatewayReference keeps the idempotency key)
       try {
-        await db
-          .update(payoutRequests)
-          .set({
-            gatewayReference: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-            updatedAt: new Date(),
-          })
-          .where(and(eq(payoutRequests.id, newPayout.id), eq(payoutRequests.status, 'processing')));
-
         await createXenditDisbursement(newPayout.id);
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown Xendit error';

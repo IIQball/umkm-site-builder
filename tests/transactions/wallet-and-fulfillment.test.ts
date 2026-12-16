@@ -6,19 +6,19 @@ import {
   debitWallet,
   getDesignerWalletSummary,
   transactionService,
-} from '../../../src/services';
-import { db } from '../../../src/lib/db/client';
+} from '@/services';
+import { db } from '@/lib/db/client';
 
-vi.mock('../../../src/lib/db/client', () => {
+vi.mock('@/lib/db/client', () => {
   const mockDb = { select: vi.fn(), insert: vi.fn(), update: vi.fn() };
   return { db: mockDb, getDb: () => mockDb };
 });
 
-vi.mock('../../../src/lib/db/transaction', () => ({
+vi.mock('@/lib/db/transaction', () => ({
   withTransaction: vi.fn(async <T>(fn: (tx: typeof db) => Promise<T>): Promise<T> => fn(db)),
 }));
 
-vi.mock('../../../src/lib/finance/xendit', () => ({
+vi.mock('@/lib/finance/xendit', () => ({
   xenditClient: { createInvoice: vi.fn(), getInvoice: vi.fn(), verifyWebhookSignature: vi.fn() },
 }));
 
@@ -80,12 +80,12 @@ describe('Financial Engine & Ledger Service', () => {
           values: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([{ id: 'w_123', designerId: 'd1', balance: 0 }]) }),
         });
         mockDb.update.mockReturnValueOnce({
-        set: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([{ id: 'txn_tpl', userId: 'u1', type: 'template_purchase', templateId: 'tpl_1', amount: 100000, adminFee: 0, status: 'success' }]),
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              returning: vi.fn().mockResolvedValue([{ id: 'w_123', designerId: 'd1', balance: 50000 }]),
+            }),
           }),
-        }),
-      });
+        });
         mockDb.insert.mockReturnValueOnce({
           values: vi.fn().mockReturnValue({
             returning: vi.fn().mockResolvedValue([{ id: 'wmut_1', walletId: 'w_123', type: 'CREDIT', amount: 50000, balanceAfter: 50000 }]),
@@ -103,12 +103,12 @@ describe('Financial Engine & Ledger Service', () => {
           from: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([{ id: 'w_123', designerId: 'd1', balance: 50000 }]) }) }),
         });
         mockDb.update.mockReturnValueOnce({
-        set: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([{ id: 'txn_tpl', userId: 'u1', type: 'template_purchase', templateId: 'tpl_1', amount: 100000, adminFee: 0, status: 'success' }]),
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              returning: vi.fn().mockResolvedValue([{ id: 'w_123', designerId: 'd1', balance: 80000 }]),
+            }),
           }),
-        }),
-      });
+        });
         mockDb.insert.mockReturnValueOnce({
           values: vi.fn().mockReturnValue({
             returning: vi.fn().mockResolvedValue([{ id: 'wmut_2', walletId: 'w_123', type: 'CREDIT', amount: 30000, balanceAfter: 80000 }]),
@@ -126,12 +126,12 @@ describe('Financial Engine & Ledger Service', () => {
           from: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([{ id: 'w_123', designerId: 'd1', balance: 100000 }]) }) }),
         });
         mockDb.update.mockReturnValueOnce({
-        set: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([{ id: 'txn_tpl', userId: 'u1', type: 'template_purchase', templateId: 'tpl_1', amount: 100000, adminFee: 0, status: 'success' }]),
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              returning: vi.fn().mockResolvedValue([{ id: 'w_123', designerId: 'd1', balance: 60000 }]),
+            }),
           }),
-        }),
-      });
+        });
         mockDb.insert.mockReturnValueOnce({
           values: vi.fn().mockReturnValue({
             returning: vi.fn().mockResolvedValue([{ id: 'wmut_3', walletId: 'w_123', type: 'DEBIT', amount: 40000, balanceAfter: 60000 }]),
@@ -170,9 +170,10 @@ describe('Financial Engine & Ledger Service', () => {
           { id: 'm_2', walletId: 'w_123', type: 'CREDIT', amount: 50000, balanceAfter: 75000, description: 'C2', referenceId: 't2' },
           { id: 'm_1', walletId: 'w_123', type: 'CREDIT', amount: 25000, balanceAfter: 25000, description: 'C1', referenceId: 't1' },
         ];
-        const mockQuery = { limit: vi.fn().mockResolvedValue(mockMutations) };
+        const mockQuery = { offset: vi.fn().mockResolvedValue(mockMutations) };
+        const mockPaginatedQuery = { limit: vi.fn().mockReturnValue(mockQuery) };
         mockDb.select.mockReturnValueOnce({
-          from: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ orderBy: vi.fn().mockImplementation(() => mockQuery) }) }),
+          from: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ orderBy: vi.fn().mockImplementation(() => mockPaginatedQuery) }) }),
         });
 
         const summary = await getDesignerWalletSummary('d1', mockDb as unknown as typeof db);
@@ -217,7 +218,7 @@ describe('Financial Engine & Ledger Service', () => {
       mockDb.update.mockReturnValueOnce({
         set: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([{ id: 'txn_tpl', userId: 'u1', type: 'template_purchase', templateId: 'tpl_1', amount: 100000, adminFee: 0, status: 'success' }]),
+            returning: vi.fn().mockResolvedValue([{ id: 'w_chef', designerId: 'd_chef', balance: 70000 }]),
           }),
         }),
       });
@@ -297,7 +298,7 @@ describe('Financial Engine & Ledger Service', () => {
       mockDb.update.mockReturnValueOnce({
         set: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([{ id: 'txn_tpl', userId: 'u1', type: 'template_purchase', templateId: 'tpl_1', amount: 100000, adminFee: 0, status: 'success' }]),
+            returning: vi.fn().mockResolvedValue([{ id: 'w_barista', userId: 'd_barista', balance: 35000 }]),
           }),
         }),
       });
@@ -318,11 +319,11 @@ describe('Financial Engine & Ledger Service', () => {
         }),
       });
       // 8b. Update admin wallet
-      let recordedAdminWalletUpdate: Record<string, unknown> = {};
       mockDb.update.mockReturnValueOnce({
-        set: vi.fn().mockImplementation((val) => {
-          recordedAdminWalletUpdate = val;
-          return { where: vi.fn().mockResolvedValue(undefined) };
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([{ id: 'w_admin', userId: 'admin_1', balance: 15000 }]),
+          }),
         }),
       });
       // 8c. Insert admin wallet mutation
@@ -358,8 +359,8 @@ describe('Financial Engine & Ledger Service', () => {
       expect(recordedCommission.adminId).toBe('admin_1');
 
       // Verify Admin Wallet Credit:
-      expect(recordedAdminWalletUpdate.balance).toBe(15000);
       expect(recordedAdminMutation.amount).toBe(5000);
+      expect(recordedAdminMutation.balanceAfter).toBe(15000);
       expect(recordedAdminMutation.description).toBe('Fee Pendampingan Pembelian Template');
       expect(recordedAdminMutation.type).toBe('CREDIT');
     });

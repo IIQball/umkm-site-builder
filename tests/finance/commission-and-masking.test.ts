@@ -4,12 +4,6 @@ import { calculateCommission } from '@/services/finance/commission.service';
 import { creditWallet, debitWallet, getDesignerWalletSummary } from '@/services/finance/wallet.service';
 import { db } from '@/lib/db/client';
 
-interface WalletUpdatePayload {
-  balance?: number;
-  availableBalance?: number;
-  updatedAt?: Date;
-}
-
 interface MutationInsertPayload {
   type?: 'CREDIT' | 'DEBIT';
   amount?: number;
@@ -166,13 +160,11 @@ describe('Finance Commission Engine & Input Masking Suite', () => {
       });
 
       // Mock wallet update
-      let updatedBalance: WalletUpdatePayload = null as unknown as WalletUpdatePayload;
       mockDb.update.mockReturnValueOnce({
-        set: vi.fn().mockImplementation((val) => {
-          updatedBalance = val;
-          return {
-            where: vi.fn().mockResolvedValue(undefined),
-          };
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([{ id: 'w_des_1', designerId: 'des_1', balance: 140000 }]),
+          }),
         }),
       });
 
@@ -195,7 +187,6 @@ describe('Finance Commission Engine & Input Masking Suite', () => {
       });
 
       expect(creditResult.balanceAfter).toBe(140000);
-      expect(updatedBalance?.balance).toBe(140000);
       expect(insertedMutation).toBeDefined();
       expect(insertedMutation?.type).toBe('CREDIT');
       expect(insertedMutation?.amount).toBe(40000);
@@ -229,7 +220,9 @@ describe('Finance Commission Engine & Input Masking Suite', () => {
       // Mock wallet update
       mockDb.update.mockReturnValueOnce({
         set: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue(undefined),
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([{ id: 'w_des_2', designerId: 'des_2', balance: 150000 }]),
+          }),
         }),
       });
 

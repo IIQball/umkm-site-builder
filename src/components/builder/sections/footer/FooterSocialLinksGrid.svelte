@@ -19,12 +19,14 @@
   $: styleSocials = resolveFooterNodeStyle('footer_socials', nodeStyles);
   $: styleCopyright = resolveFooterNodeStyle('footer_copyright', nodeStyles);
 
-  $: hasSocials = !elementOrder.length || elementOrder.includes('footer_socials');
-  $: hasCopyright = !elementOrder.length || elementOrder.includes('footer_copyright') || elementOrder.includes('copyright');
-
   $: effectiveSocialLinks = Array.isArray(socialLinks) && socialLinks.length > 0
     ? socialLinks
-    : DEFAULT_SOCIAL_LINKS;
+    : isLiveStorefront
+      ? []
+      : DEFAULT_SOCIAL_LINKS;
+
+  $: hasSocials = (!elementOrder.length || elementOrder.includes('footer_socials')) && effectiveSocialLinks.length > 0;
+  $: hasCopyright = !elementOrder.length || elementOrder.includes('footer_copyright') || elementOrder.includes('copyright');
 
   function getPlatformInfo(platform: string) {
     switch ((platform || '').toLowerCase()) {

@@ -11,6 +11,8 @@ export default defineConfig({
     env: {
       DATABASE_URL: 'postgresql://mock:mock@localhost:5432/mock',
     },
+    // .astro/ holds dev-server worktree copies of the repo; vitest would run their test files too
+    exclude: ['**/node_modules/**', '**/dist/**', '.astro/**'],
   },
   resolve: {
     alias: {

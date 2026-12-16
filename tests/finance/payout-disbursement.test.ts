@@ -97,6 +97,47 @@ describe('Payout Service (Xendit Payouts & Webhook processing)', () => {
       });
     });
 
+    it('does not refund the wallet when post-disbursement bookkeeping fails', async () => {
+      mockSelect.mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([
+              {
+                id: 'po_123',
+                userId: 'usr_designer',
+                amount: 100000,
+                bankAccountId: 'ba_123',
+              },
+            ]),
+          }),
+        }),
+      });
+
+      mockSelect.mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([
+              {
+                id: 'ba_123',
+                bankName: 'BCA',
+                accountNumber: '1234567',
+                accountHolder: 'John Doe',
+              },
+            ]),
+          }),
+        }),
+      });
+
+      // Gateway already accepted the disbursement: a broken write-back must not refund it
+      mockCreateDisbursement.mockResolvedValueOnce({ id: 'disb_xendit_123', externalId: 'po_123', status: 'PENDING' });
+      mockUpdate.mockImplementation(() => {
+        throw new Error('write-back failed');
+      });
+
+      await expect(createXenditDisbursement('po_123')).resolves.toBeUndefined();
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
+
     it('records error message on Xendit API failure', async () => {
       mockSelect.mockReturnValueOnce({
         from: vi.fn().mockReturnValue({

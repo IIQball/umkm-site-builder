@@ -38,7 +38,7 @@ vi.mock('@/lib/auth', () => ({
 }));
 
 vi.mock('@/lib/db/transaction', () => ({
-  withTransaction: async (cb: any) => {
+  withTransaction: async (cb: (tx: unknown) => unknown) => {
     if (mocks.txError) throw new Error('Transaction failed');
     return cb({
       update: mocks.update,
@@ -101,6 +101,7 @@ describe('password reset identity', () => {
       email: 'owner@example.test',
       role: 'tenant',
       status: 'pending',
+      registeredBy: 'admin',
     });
     mocks.invitation.mockResolvedValue({
       id: 'invitation',
@@ -121,6 +122,9 @@ describe('password reset identity', () => {
 
     const response = await POST({ request } as Parameters<typeof POST>[0]);
 
+    if (response.status !== 200) {
+      console.error('RESPONSE ERROR BODY:', await response.json());
+    }
     expect(response.status).toBe(200);
     expect(mocks.reset).toHaveBeenCalled();
     expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: 'active', emailVerified: true }));
@@ -152,6 +156,9 @@ describe('password reset identity', () => {
 
     const response = await POST({ request } as Parameters<typeof POST>[0]);
 
+    if (response.status !== 200) {
+      console.error('RESPONSE ERROR BODY:', await response.json());
+    }
     expect(response.status).toBe(200);
     expect(mocks.reset).toHaveBeenCalled();
     expect(mocks.update).toHaveBeenCalledTimes(1);
@@ -165,6 +172,7 @@ describe('password reset identity', () => {
       email,
       role: 'tenant',
       status: 'pending',
+      registeredBy: 'admin',
     });
     mocks.invitation.mockResolvedValue({
       id: 'invitation',
@@ -183,7 +191,7 @@ describe('password reset identity', () => {
     const response = await POST({ request } as Parameters<typeof POST>[0]);
     expect(response.status).toBe(400);
     const data = await response.json();
-    expect(data.error.message).toContain('tautan aktivasi baru telah dikirimkan');
+    expect(data.message.toLowerCase()).toContain('tautan aktivasi baru telah dikirimkan');
     expect(mocks.requestPasswordReset).toHaveBeenCalledWith(expect.objectContaining({
       body: { email },
     }));
@@ -196,6 +204,7 @@ describe('password reset identity', () => {
       email,
       role: 'tenant',
       status: 'pending',
+      registeredBy: 'admin',
     });
     mocks.invitation.mockResolvedValue({
       id: 'invitation',
@@ -215,6 +224,6 @@ describe('password reset identity', () => {
     const response = await POST({ request } as Parameters<typeof POST>[0]);
     expect(response.status).toBe(400);
     const data = await response.json();
-    expect(data.error.message).toContain('minta admin Anda untuk mengirim ulang undangan');
+    expect(data.message).toContain('minta admin Anda untuk mengirim ulang undangan');
   });
 });

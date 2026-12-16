@@ -52,3 +52,9 @@ pnpm-debug.log*
 
 # Windows metadata / Alternate Data Streams
 *:Zone.Identifier
+
+# local session artifacts (never commit — may contain real credentials)
+test-accounts.md
+handoff.md
+docs/HANDOFF.md
+.codex/

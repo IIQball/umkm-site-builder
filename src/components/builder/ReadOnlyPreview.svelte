@@ -12,8 +12,12 @@
     ArrowLeft,
   } from 'lucide-svelte';
   import SectionRenderer from './registry/SectionRenderer.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, setContext } from 'svelte';
+  import { PRESET_REGISTRY_CTX, type PresetComponentMap } from './sections/presetLoader';
   import { editorStore } from './stores/editorStore';
+
+  const presetCache: PresetComponentMap = {};
+  setContext(PRESET_REGISTRY_CTX, presetCache);
   import type { EditorTemplate } from './stores/editorStore.types';
   import type { TemplateTheme } from '@/schemas';
   import { Badge, Button } from '@/components/ui';

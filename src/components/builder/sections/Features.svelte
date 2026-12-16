@@ -1,21 +1,12 @@
 <script lang="ts">
   import { editorStore, activeNodeId, canvasStore } from '../stores/editorStore';
   import type { FeaturesProps, SectionStyles, FeatureItem } from '@/types';
-  import FeaturesGrid3Cards from './features/FeaturesGrid3Cards.svelte';
-  import FeaturesHorizontalList from './features/FeaturesHorizontalList.svelte';
-  import FeaturesBannerInlineBar from './features/FeaturesBannerInlineBar.svelte';
-  import FeaturesBentoGrid from './features/FeaturesBentoGrid.svelte';
-  import FeaturesAlternatingZigzag from './features/FeaturesAlternatingZigzag.svelte';
-  import FeaturesInteractiveTabs from './features/FeaturesInteractiveTabs.svelte';
-  import FeaturesVerticalAccordion from './features/FeaturesVerticalAccordion.svelte';
-  import FeaturesStickyScroll from './features/FeaturesStickyScroll.svelte';
-  import FeaturesDenseMatrix from './features/FeaturesDenseMatrix.svelte';
-  import FeaturesComparison from './features/FeaturesComparison.svelte';
   import {
     mapRawFeatureItems,
     getDenseFeatureItems,
   } from './features/features.helpers';
   import { getEffectiveFeaturesElementOrder } from './features/featuresLayout.helpers';
+  import { createSectionPresetStore } from './presetLoader';
   import './features/features.css';
 
   export let props: FeaturesProps = {};
@@ -69,6 +60,112 @@
       features: newItems,
     });
   };
+
+  const presetStore = createSectionPresetStore('features', layoutPreset || (props?.layoutPreset as string) || (styles?.layoutPreset as string) || 'grid_3_cards');
+  $: presetStore.sync(activePreset);
+
+  $: featuresPresetProps = (() => {
+    const shared = {
+      items,
+      elementOrder,
+      nodeStyles,
+      activeNodeId: currentActiveNodeId,
+      selectNode: handleSelectNode,
+    };
+    switch (activePreset) {
+      case 'horizontal_list':
+        return {
+          ...shared,
+          badgeText: props?.badgeText ?? 'Standar Kualitas',
+          title: effectiveTitle ?? 'Komitmen Terbaik di Setiap Pesanan',
+          subtitle: effectiveSubtitle ?? 'Kami memastikan setiap tahapan dari kebun hingga ke tangan Anda melewati proses kurasi ketat.',
+        };
+      case 'banner_inline_bar':
+        return {
+          ...shared,
+          badgeText: props?.badgeText ?? '',
+          title: effectiveTitle ?? '',
+          subtitle: effectiveSubtitle ?? '',
+        };
+      case 'bento_grid_asymmetric':
+        return {
+          ...shared,
+          badgeText: props?.badgeText ?? 'Benefit Utama',
+          title: effectiveTitle ?? 'Dirancang Khusus untuk Kebutuhan Harian',
+          subtitle: effectiveSubtitle ?? 'Setiap detail kami perhitungkan demi kenyamanan penggunaan produk jangka panjang.',
+          mainImageUrl: props?.mainImageUrl || items[0]?.imageUrl || '',
+        };
+      case 'alternating_zigzag_rows':
+        return {
+          ...shared,
+          badgeText: props?.badgeText ?? 'Proses Produksi',
+          title: effectiveTitle ?? 'Proses Produksi Berkualitas',
+          subtitle: effectiveSubtitle ?? 'Setiap tahapan pengolahan dipantau secara berkala untuk menjaga mutu terbaik.',
+        };
+      case 'interactive_tabs':
+        return {
+          ...shared,
+          badgeText: props?.badgeText ?? 'Varian Unggulan',
+          title: effectiveTitle ?? 'Eksplorasi Varian Rasa Favorit',
+          subtitle: effectiveSubtitle ?? 'Pilih varian untuk melihat detail rasa, keunggulan, dan bahan baku.',
+        };
+      case 'vertical_accordion_showcase':
+        return {
+          ...shared,
+          badgeText: props?.badgeText ?? 'Proses Teliti',
+          title: effectiveTitle ?? 'Kualitas Diperiksa Langkah demi Langkah',
+          subtitle: effectiveSubtitle ?? 'Setiap tahapan pengolahan dipantau secara berkala untuk menjaga higienitas dan mutu rasa.',
+          mainImageUrl: props?.mainImageUrl || items[0]?.imageUrl || 'https://images.unsplash.com/photo-1599490659213-e2b9527bd087?w=800&auto=format&fit=crop&q=80',
+        };
+      case 'sticky_scroll_highlight':
+        return {
+          ...shared,
+          badgeText: typeof props?.badgeText === 'string' ? props.badgeText : 'Nilai Tambah Kami',
+          title: typeof effectiveTitle === 'string' ? effectiveTitle : 'Pelayanan Nyaman Dari Awal Hingga Selesai',
+          subtitle: typeof effectiveSubtitle === 'string' ? effectiveSubtitle : 'Kami tidak sekadar menjual barang, melainkan memberikan pengalaman belanja yang transparan dan amanah.',
+          ctaText: typeof props?.ctaText === 'string' ? props.ctaText : 'Hubungi Kami Langsung',
+          ctaLink: typeof props?.ctaLink === 'string' ? props.ctaLink : '#',
+        };
+      case 'dense_icon_matrix':
+        return {
+          ...shared,
+          items: denseItems,
+          badgeText: props?.badgeText ?? 'Ringkasan Keunggulan',
+          title: effectiveTitle ?? 'Semua Kebaikan Dalam Satu Kemasan',
+          subtitle: effectiveSubtitle ?? 'Ringkasan keunggulan formula herbal alami kami untuk kesehatan harian.',
+        };
+      case 'before_after_comparison':
+        return {
+          ...shared,
+          badgeText: props?.badgeText ?? 'Komparasi Kualitas',
+          title: effectiveTitle ?? 'Bandingkan Kualitasnya',
+          subtitle: effectiveSubtitle ?? 'Mengapa beralih ke produk olahan tangan UMKM kami jauh lebih menguntungkan?',
+          beforeTitle: props?.beforeTitle !== undefined ? props.beforeTitle : 'Produk Pasaran Biasa',
+          beforeItems: props?.beforeItems || [
+            'Memakai minyak curah berulang kali',
+            'Pengawet kimia sintetis berlebih',
+            'Tekstur keras dan cepat tengik',
+            'Tanpa jaminan sertifikasi resmi',
+          ],
+          afterTitle: props?.afterTitle !== undefined ? props.afterTitle : 'Olahan Dapur UMKM Kami',
+          afterItems: props?.afterItems || [
+            'Minyak kelapa murni sekali pakai',
+            '100% bumbu rempah segar alami',
+            'Renyah tahan 6 bulan berkat kemasan vakum',
+            'Bersertifikat Halal MUI & BPOM',
+          ],
+        };
+      default:
+        return {
+          ...shared,
+          badgeText: props?.badgeText ?? 'Keunggulan Layanan Kami',
+          title: effectiveTitle ?? 'Kenapa Memilih Produk UMKM Kami?',
+          subtitle: effectiveSubtitle ?? 'Kami memadukan bahan baku lokal pilihan dengan proses produksi higienis bersertifikasi resmi.',
+          isActive,
+          onReorder: handleReorder,
+        };
+    }
+  })();
 </script>
 
 <section
@@ -81,145 +178,8 @@
     class="relative z-10 w-full mx-auto builder-safe-container box-border"
     style="max-width: var(--theme-max-width, var(--active-max-width, 1200px)); padding-left: {paddingLeft}; padding-right: {paddingRight}; padding-top: {paddingTop}; padding-bottom: {paddingBottom};"
   >
-    {#if activePreset === 'horizontal_list'}
-      <FeaturesHorizontalList
-        badgeText={props?.badgeText ?? 'Standar Kualitas'}
-        title={effectiveTitle ?? 'Komitmen Terbaik di Setiap Pesanan'}
-        subtitle={effectiveSubtitle ?? 'Kami memastikan setiap tahapan dari kebun hingga ke tangan Anda melewati proses kurasi ketat.'}
-        {items}
-        {elementOrder}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-      />
-
-    {:else if activePreset === 'banner_inline_bar'}
-      <FeaturesBannerInlineBar
-        badgeText={props?.badgeText ?? ''}
-        title={effectiveTitle ?? ''}
-        subtitle={effectiveSubtitle ?? ''}
-        {items}
-        {elementOrder}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-      />
-
-    {:else if activePreset === 'bento_grid_asymmetric'}
-      <FeaturesBentoGrid
-        badgeText={props?.badgeText ?? 'Benefit Utama'}
-        title={effectiveTitle ?? 'Dirancang Khusus untuk Kebutuhan Harian'}
-        subtitle={effectiveSubtitle ?? 'Setiap detail kami perhitungkan demi kenyamanan penggunaan produk jangka panjang.'}
-        {items}
-        {elementOrder}
-        {nodeStyles}
-        mainImageUrl={props?.mainImageUrl || items[0]?.imageUrl || ''}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-      />
-
-    {:else if activePreset === 'alternating_zigzag_rows'}
-      <FeaturesAlternatingZigzag
-        badgeText={props?.badgeText ?? 'Proses Produksi'}
-        title={effectiveTitle ?? 'Proses Produksi Berkualitas'}
-        subtitle={effectiveSubtitle ?? 'Setiap tahapan pengolahan dipantau secara berkala untuk menjaga mutu terbaik.'}
-        {items}
-        {elementOrder}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-      />
-
-    {:else if activePreset === 'interactive_tabs'}
-      <FeaturesInteractiveTabs
-        badgeText={props?.badgeText ?? 'Varian Unggulan'}
-        title={effectiveTitle ?? 'Eksplorasi Varian Rasa Favorit'}
-        subtitle={effectiveSubtitle ?? 'Pilih varian untuk melihat detail rasa, keunggulan, dan bahan baku.'}
-        {items}
-        {elementOrder}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-      />
-
-    {:else if activePreset === 'vertical_accordion_showcase'}
-      <FeaturesVerticalAccordion
-        badgeText={props?.badgeText ?? 'Proses Teliti'}
-        title={effectiveTitle ?? 'Kualitas Diperiksa Langkah demi Langkah'}
-        subtitle={effectiveSubtitle ?? 'Setiap tahapan pengolahan dipantau secara berkala untuk menjaga higienitas dan mutu rasa.'}
-        {items}
-        {elementOrder}
-        {nodeStyles}
-        mainImageUrl={props?.mainImageUrl || items[0]?.imageUrl || 'https://images.unsplash.com/photo-1599490659213-e2b9527bd087?w=800&auto=format&fit=crop&q=80'}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-      />
-
-    {:else if activePreset === 'sticky_scroll_highlight'}
-      <FeaturesStickyScroll
-        badgeText={typeof props?.badgeText === 'string' ? props.badgeText : 'Nilai Tambah Kami'}
-        title={typeof effectiveTitle === 'string' ? effectiveTitle : 'Pelayanan Nyaman Dari Awal Hingga Selesai'}
-        subtitle={typeof effectiveSubtitle === 'string' ? effectiveSubtitle : 'Kami tidak sekadar menjual barang, melainkan memberikan pengalaman belanja yang transparan dan amanah.'}
-        {items}
-        ctaText={typeof props?.ctaText === 'string' ? props.ctaText : 'Hubungi Kami Langsung'}
-        ctaLink={typeof props?.ctaLink === 'string' ? props.ctaLink : '#'}
-        {elementOrder}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-      />
-
-    {:else if activePreset === 'dense_icon_matrix'}
-      <FeaturesDenseMatrix
-        badgeText={props?.badgeText ?? 'Ringkasan Keunggulan'}
-        title={effectiveTitle ?? 'Semua Kebaikan Dalam Satu Kemasan'}
-        subtitle={effectiveSubtitle ?? 'Ringkasan keunggulan formula herbal alami kami untuk kesehatan harian.'}
-        items={denseItems}
-        {elementOrder}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-      />
-
-    {:else if activePreset === 'before_after_comparison'}
-      <FeaturesComparison
-        badgeText={props?.badgeText ?? 'Komparasi Kualitas'}
-        title={effectiveTitle ?? 'Bandingkan Kualitasnya'}
-        subtitle={effectiveSubtitle ?? 'Mengapa beralih ke produk olahan tangan UMKM kami jauh lebih menguntungkan?'}
-        beforeTitle={props?.beforeTitle !== undefined ? props.beforeTitle : 'Produk Pasaran Biasa'}
-        beforeItems={props?.beforeItems || [
-          'Memakai minyak curah berulang kali',
-          'Pengawet kimia sintetis berlebih',
-          'Tekstur keras dan cepat tengik',
-          'Tanpa jaminan sertifikasi resmi',
-        ]}
-        afterTitle={props?.afterTitle !== undefined ? props.afterTitle : 'Olahan Dapur UMKM Kami'}
-        afterItems={props?.afterItems || [
-          'Minyak kelapa murni sekali pakai',
-          '100% bumbu rempah segar alami',
-          'Renyah tahan 6 bulan berkat kemasan vakum',
-          'Bersertifikat Halal MUI & BPOM',
-        ]}
-        {elementOrder}
-        {nodeStyles}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-      />
-
-    {:else}
-      <!-- Preset 1 (Default): grid_3_cards -->
-      <FeaturesGrid3Cards
-        badgeText={props?.badgeText ?? 'Keunggulan Layanan Kami'}
-        title={effectiveTitle ?? 'Kenapa Memilih Produk UMKM Kami?'}
-        subtitle={effectiveSubtitle ?? 'Kami memadukan bahan baku lokal pilihan dengan proses produksi higienis bersertifikasi resmi.'}
-        {items}
-        {isActive}
-        activeNodeId={currentActiveNodeId}
-        selectNode={handleSelectNode}
-        onReorder={handleReorder}
-        {elementOrder}
-        {nodeStyles}
-      />
+    {#if $presetStore}
+      <svelte:component this={$presetStore} {...featuresPresetProps} />
     {/if}
   </div>
 </section>

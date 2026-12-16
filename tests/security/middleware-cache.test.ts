@@ -64,3 +64,24 @@ describe('framework response caching', () => {
     expect((response as Response).headers.get('cache-control')).toBe('private, no-store');
   });
 });
+
+describe('anonymous session lookup bypass', () => {
+  it('skips auth.api.getSession when no better-auth cookie is present, and checks when present', async () => {
+    const { auth } = await import('@/lib/auth');
+    const getSessionMock = auth.api.getSession as unknown as ReturnType<typeof vi.fn>;
+    getSessionMock.mockClear();
+
+    const anonReq = new Request('https://pinoka.my.id/');
+    const anonLocals: Record<string, unknown> = {};
+    await onRequest({ url: new URL(anonReq.url), request: anonReq, locals: anonLocals } as never, async () => new Response('OK'));
+    expect(getSessionMock).not.toHaveBeenCalled();
+    expect(anonLocals.user).toBeNull();
+
+    const authReq = new Request('https://pinoka.my.id/', {
+      headers: { cookie: '__Secure-better-auth.session_token=abc' },
+    });
+    const authLocals: Record<string, unknown> = {};
+    await onRequest({ url: new URL(authReq.url), request: authReq, locals: authLocals } as never, async () => new Response('OK'));
+    expect(getSessionMock).toHaveBeenCalledTimes(1);
+  });
+});

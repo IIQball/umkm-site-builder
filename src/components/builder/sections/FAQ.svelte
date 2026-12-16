@@ -4,16 +4,7 @@
   import { DEFAULT_FAQS } from './faq/faq.helpers';
   import { getEffectiveFaqElementOrder } from './faq/faqLayout.helpers';
   import FaqHeader from './faq/FaqHeader.svelte';
-  import FaqAccordionSingle from './faq/FaqAccordionSingle.svelte';
-  import FaqSplitSidebar from './faq/FaqSplitSidebar.svelte';
-  import FaqGridCards from './faq/FaqGridCards.svelte';
-  import FaqAccordionTwoCol from './faq/FaqAccordionTwoCol.svelte';
-  import FaqChatStyle from './faq/FaqChatStyle.svelte';
-  import FaqSearchFiltered from './faq/FaqSearchFiltered.svelte';
-  import FaqCategorizedTabs from './faq/FaqCategorizedTabs.svelte';
-  import FaqNumberedList from './faq/FaqNumberedList.svelte';
-  import FaqHelpCenter from './faq/FaqHelpCenter.svelte';
-  import FaqHorizontalCards from './faq/FaqHorizontalCards.svelte';
+  import { createSectionPresetStore } from './presetLoader';
 
   export let props: FAQProps = {};
   export let styles: SectionStyles = {};
@@ -80,6 +71,37 @@
     getSlotOrder('faq_list'),
     ...faqs.map((_, i) => getSlotOrder(`faq_item_${i}`))
   );
+
+  const presetStore = createSectionPresetStore('faq', layoutPreset || (props?.layoutPreset as string) || (styles?.layoutPreset as string) || 'accordion_single_col');
+  $: presetStore.sync(activePreset);
+
+  $: faqPresetProps = (() => {
+    const base = { sectionId, faqs: visibleFaqs, nodeStyles };
+    switch (activePreset) {
+      case 'split_faq_sidebar':
+        return {
+          ...base,
+          waNumber,
+          title,
+          subtitle,
+          isActive,
+          csIcon,
+          csTitle,
+          csDesc,
+          csButtonText,
+          elementOrder: effectiveOrder,
+          isLiveStorefront,
+        };
+      case 'accordion_two_col':
+      case 'accordion_single_col':
+        return { ...base, isLiveStorefront };
+      case 'search_filtered_faq':
+      case 'categorized_tabs_faq':
+        return { ...base, elementOrder: effectiveOrder };
+      default:
+        return base;
+    }
+  })();
 </script>
 
 <div
@@ -108,41 +130,8 @@
     {/if}
 
     <div style="order: {listOrder};" class="w-full">
-      {#if activePreset === 'split_faq_sidebar'}
-        <FaqSplitSidebar
-          {sectionId}
-          faqs={visibleFaqs}
-          {waNumber}
-          {title}
-          {subtitle}
-          {nodeStyles}
-          {isActive}
-          {csIcon}
-          {csTitle}
-          {csDesc}
-          {csButtonText}
-          elementOrder={effectiveOrder}
-          {isLiveStorefront}
-        />
-      {:else if activePreset === 'grid_2_col_cards'}
-        <FaqGridCards {sectionId} faqs={visibleFaqs} {nodeStyles} />
-      {:else if activePreset === 'accordion_two_col'}
-        <FaqAccordionTwoCol {sectionId} faqs={visibleFaqs} {nodeStyles} {isLiveStorefront} />
-      {:else if activePreset === 'chat_style_faq'}
-        <FaqChatStyle {sectionId} faqs={visibleFaqs} {nodeStyles} />
-      {:else if activePreset === 'search_filtered_faq'}
-        <FaqSearchFiltered {sectionId} faqs={visibleFaqs} {nodeStyles} elementOrder={effectiveOrder} />
-      {:else if activePreset === 'categorized_tabs_faq'}
-        <FaqCategorizedTabs {sectionId} faqs={visibleFaqs} {nodeStyles} elementOrder={effectiveOrder} />
-      {:else if activePreset === 'compact_numbered_list'}
-        <FaqNumberedList {sectionId} faqs={visibleFaqs} {nodeStyles} />
-      {:else if activePreset === 'floating_help_center'}
-        <FaqHelpCenter {sectionId} faqs={visibleFaqs} {nodeStyles} />
-      {:else if activePreset === 'horizontal_faq_cards'}
-        <FaqHorizontalCards {sectionId} faqs={visibleFaqs} {nodeStyles} />
-      {:else}
-        <!-- Default: accordion_single_col -->
-        <FaqAccordionSingle {sectionId} faqs={visibleFaqs} {nodeStyles} {isLiveStorefront} />
+      {#if $presetStore}
+        <svelte:component this={$presetStore} {...faqPresetProps} />
       {/if}
     </div>
   </div>

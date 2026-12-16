@@ -18,13 +18,12 @@
   export let isLiveStorefront: boolean = false;
 
   if (viewModeOverride) {
-    editorStore.setViewMode(viewModeOverride);
     canvasStore.setViewMode(viewModeOverride);
   }
 
   $: sections = (config?.sections || []) as TemplateSection[];
 
-  $: if (store && config) {
+  $: if (typeof window !== 'undefined' && store && config) {
     editorStore.init({
       id: store.templateId || 'storefront',
       name: store.name || 'Store',
@@ -37,7 +36,6 @@
   }
 
   $: if (viewModeOverride) {
-    editorStore.setViewMode(viewModeOverride);
     canvasStore.setViewMode(viewModeOverride);
   }
 

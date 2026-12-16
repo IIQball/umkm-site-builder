@@ -1,9 +1,15 @@
 <script lang="ts">
-  import Synergy3DScene from './Synergy3DScene.svelte'
+  import { onMount, type ComponentType } from 'svelte'
   import SynergyOverlay from './SynergyOverlay.svelte'
 
   let containerElement: HTMLElement
   let activeStage = 0
+  let SceneComponent: ComponentType | null = null
+
+  onMount(async () => {
+    const mod = await import('./Synergy3DScene.svelte')
+    SceneComponent = mod.default as unknown as ComponentType
+  })
 </script>
 
 <section
@@ -14,8 +20,9 @@
   <!-- Atmospheric Background Gradient for Mobile and Base Layer -->
   <div class="absolute inset-0 z-0 bg-gradient-to-b from-transparent via-primary/5 to-transparent pointer-events-none"></div>
 
-  {#if containerElement}
-    <Synergy3DScene
+  {#if containerElement && SceneComponent}
+    <svelte:component
+      this={SceneComponent}
       {containerElement}
       bind:activeStage
     />

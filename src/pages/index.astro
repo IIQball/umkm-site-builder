@@ -1,34 +1,43 @@
 ---
-import LandingHome from "@/components/landing/LandingHome.astro";
-import StorefrontHome from "@/components/storefront/StorefrontHome.astro";
 import { extractSubdomain } from "@/lib/domain";
-import { loadStorefrontBySubdomain } from "@/services/stores";
 
 const subdomain =
   Astro.locals.subdomain ??
   extractSubdomain(Astro.request.headers.get("host") || Astro.url.host);
 
-const storefrontData = subdomain
-  ? await loadStorefrontBySubdomain(
-      subdomain,
-      Astro.request.headers.get("user-agent") || "",
-      Astro.request.headers.get("sec-ch-ua-mobile")
-    )
-  : null;
+let storefrontData: Awaited<ReturnType<typeof import("@/services/stores").loadStorefrontBySubdomain>> = null;
+let StorefrontHome: typeof import("@/components/storefront/StorefrontHome.astro").default | null = null;
+let LandingHome: typeof import("@/components/landing/LandingHome.astro").default | null = null;
 
-if (subdomain && !storefrontData) {
-  return new Response(null, { status: 404, statusText: "Store Not Found or Inactive" });
-}
-
-if (storefrontData) {
+if (subdomain) {
+  const { loadStorefrontBySubdomain } = await import("@/services/stores");
+  storefrontData = await loadStorefrontBySubdomain(
+    subdomain,
+    Astro.request.headers.get("user-agent") || "",
+    Astro.request.headers.get("sec-ch-ua-mobile")
+  );
+  if (!storefrontData) {
+    return new Response(null, { status: 404, statusText: "Store Not Found or Inactive" });
+  }
   Astro.response.headers.set("Cache-Control", "public, max-age=0, must-revalidate, s-maxage=60");
   Astro.response.headers.set("Surrogate-Control", "public, max-age=60");
   Astro.response.headers.set("Surrogate-Key", `store-${storefrontData.safeStore.id}`);
+  StorefrontHome = (await import("@/components/storefront/StorefrontHome.astro")).default;
+} else {
+  const hasAuthCookie = (Astro.request.headers.get("cookie") || "").includes("better-auth.");
+  if (!Astro.locals.user && !hasAuthCookie) {
+    Astro.response.headers.set("Cache-Control", "public, max-age=0, must-revalidate, s-maxage=60");
+    Astro.response.headers.set("CDN-Cache-Control", "public, max-age=60");
+  } else {
+    Astro.response.headers.set("Cache-Control", "private, no-store");
+    Astro.response.headers.set("CDN-Cache-Control", "no-store");
+  }
+  LandingHome = (await import("@/components/landing/LandingHome.astro")).default;
 }
 ---
 
-{storefrontData ? (
+{StorefrontHome && storefrontData ? (
   <StorefrontHome data={storefrontData} />
-) : (
+) : LandingHome ? (
   <LandingHome user={Astro.locals.user} currentPath={Astro.url.pathname} />
-)}
+) : null}

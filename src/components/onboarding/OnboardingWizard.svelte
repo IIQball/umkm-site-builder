@@ -42,6 +42,7 @@
   let regionData = { ...DEFAULT_REGION }, formErrors: Record<string, string> = {};
 
   let selectedTemplateId = '', isOpen = true, waCheckoutTemplate = '';
+  let createdStoreId = '';
   let contentCustomization: StoreContentCustomization = createDefaultContentCustomization();
   let submitStatus: SubmitStatus = 'idle', submitError = '';
 
@@ -55,7 +56,11 @@
       googleMapsUrl = existingStore.googleMapsUrl || '';
       address = existingStore.address || '';
       if (existingStore.regionData) regionData = { ...DEFAULT_REGION, ...existingStore.regionData };
-      selectedTemplateId = existingStore.templateId || (templates.find((t) => t.id === DEFAULT_TEMPLATE_ID)?.id ?? templates[0]?.id ?? DEFAULT_TEMPLATE_ID);
+      const preferredId = existingStore.templateId;
+      selectedTemplateId =
+        preferredId && templates.some((t) => t.id === preferredId)
+          ? preferredId
+          : (templates[0]?.id ?? preferredId ?? DEFAULT_TEMPLATE_ID);
       isOpen = existingStore.isOpen !== false;
       waCheckoutTemplate = existingStore.waCheckoutTemplate || DEFAULT_WA_CHECKOUT_TEMPLATE;
       const mapsCust = (existingStore.customization?.maps as any) || (existingStore.customization as any) || {};
@@ -78,14 +83,16 @@
       address = state.address || '';
       if (state.branchMode) branchMode = state.branchMode;
       if (Array.isArray(state.branches)) branches = state.branches;
-      selectedTemplateId = state.selectedTemplateId || DEFAULT_TEMPLATE_ID;
+      selectedTemplateId = state.selectedTemplateId || templates[0]?.id || DEFAULT_TEMPLATE_ID;
       if (state.regionData) regionData = state.regionData;
       subdomainStatus = state.subdomainStatus || 'idle';
       subdomainMessage = state.subdomainMessage || '';
       if (state.contentCustomization) contentCustomization = state.contentCustomization;
       if (address && contentCustomization?.footer) contentCustomization.footer.address = address;
     }
-    if (!selectedTemplateId) selectedTemplateId = DEFAULT_TEMPLATE_ID;
+    if (!selectedTemplateId || !templates.some((t) => t.id === selectedTemplateId)) {
+      selectedTemplateId = templates[0]?.id ?? DEFAULT_TEMPLATE_ID;
+    }
   });
 
   function saveState() {
@@ -195,6 +202,7 @@
       return;
     }
 
+    createdStoreId = res.storeId || '';
     submitStatus = 'success';
     currentStep = 5;
     clearOnboardingState();
@@ -252,11 +260,14 @@
           bind:isOpen bind:waCheckoutTemplate {submitStatus} {submitError}
           {categories} {storeName} {waNumber} {address} {googleMapsUrl}
           {branchMode} {branches} customization={contentCustomization}
+          storeId={existingStore?.id || ''} tenantId={tenantId || ''}
           onPrev={prevStep} onNext={nextStep} onSave={handleEditSubmit}
         />
       {:else}
         <OnboardingStepTemplate
           {templates} bind:selectedTemplateId {storeName} {subdomain}
+          {categories} {waNumber} {address} {googleMapsUrl} {branchMode} {branches}
+          storeId={existingStore?.id || ''} tenantId={tenantId || ''}
           {submitStatus} {submitError} onPrev={prevStep} onNext={nextStep}
         />
       {/if}
@@ -269,7 +280,11 @@
       />
     {:else if currentStep === 5}
       <OnboardingSuccessStep
-        {isEdit} {subdomain} {storeName} {address} onResetStep={() => { currentStep = 1; }}
+        {isEdit} {subdomain} {storeName} {address}
+        storeId={createdStoreId || existingStore?.id || ''}
+        hasProducts={isEdit ? (existingStore?.hasProducts ?? false) : false}
+        hasProductCategories={isEdit ? (existingStore?.hasProductCategories ?? false) : false}
+        onResetStep={() => { currentStep = 1; }}
       />
     {/if}
   </Card>

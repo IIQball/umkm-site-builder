@@ -39,6 +39,8 @@
   export let branchMode: "single" | "multi" = "single";
   export let branches: StoreBranchItem[] = [];
   export let customization: StoreContentCustomization | undefined = undefined;
+  export let storeId: string = "";
+  export let tenantId: string = "";
 
   let mainDomain = "localhost:4321";
   let previewViewMode: "desktop" | "tablet" | "mobile" = "desktop";
@@ -57,6 +59,7 @@
 
   $: activeStoreData = {
     id: "preview-store",
+    templateId: selectedTemplate?.id || "preview-template",
     name: activeStoreName,
     subdomain: subdomain || "toko",
     address: activeAddress,
@@ -150,7 +153,7 @@
 
       <!-- 3. Template Picker -->
       {#if templates.length > 0}
-        <SettingsTemplatePicker {templates} bind:selectedTemplateId />
+        <SettingsTemplatePicker {templates} bind:selectedTemplateId {storeId} {tenantId} />
       {/if}
 
       {#if submitError}

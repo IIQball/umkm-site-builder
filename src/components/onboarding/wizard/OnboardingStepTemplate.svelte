@@ -1,30 +1,58 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, onDestroy } from "svelte";
   import {
     ArrowLeft,
     ArrowRight,
     Loader2,
     Check,
     Layout,
+    Clock,
+    ExternalLink,
   } from "lucide-svelte";
   import { Button, Badge } from "@/components/ui";
-  import type { TemplateItem } from "../onboarding.types";
+  import type { TemplateItem, StoreBranchItem } from "../onboarding.types";
+  import { createTemplateSwitchGuard, getTemplateGalleryHref } from "../onboarding.helpers";
   import { getMainDomain } from "@/lib/domain";
   import { getOptimizedCloudinaryUrl } from "@/lib/cloudinary";
   import OnboardingTemplatePreview from "./OnboardingTemplatePreview.svelte";
 
   export let templates: TemplateItem[] = [];
+  export let categories: Array<{ id: string; name: string }> = [];
   export let selectedTemplateId: string = "";
   export let storeName: string = "";
   export let subdomain: string = "";
+  export let waNumber: string = "";
+  export let address: string = "";
+  export let googleMapsUrl: string = "";
+  export let branchMode: "single" | "multi" = "single";
+  export let branches: StoreBranchItem[] = [];
+  export let storeId: string = "";
+  export let tenantId: string = "";
   export let submitStatus: "idle" | "submitting" | "success" | "error" = "idle";
   export let submitError: string = "";
   export let onPrev: () => void;
   export let onNext: () => void;
 
   let mainDomain = "localhost:4321";
+  let cooldownSeconds = 0;
+  let brokenThumbnails: Record<string, boolean> = {};
+
+  const switchGuard = createTemplateSwitchGuard((seconds) => {
+    cooldownSeconds = seconds;
+  });
+
+  function selectTemplate(templateId: string) {
+    switchGuard.attemptSwitch(selectedTemplateId, templateId, (nextId) => {
+      selectedTemplateId = nextId;
+    });
+  }
+
   onMount(() => {
     mainDomain = getMainDomain();
+  });
+
+  onDestroy(() => {
+    switchGuard.destroy();
   });
 
   $: if (!selectedTemplateId && templates.length > 0) {
@@ -55,13 +83,28 @@
         Koleksi Template Pilihan ({templates.length})
       </p>
 
+      {#if cooldownSeconds > 0}
+        <div
+          role="status"
+          class="p-3 rounded-xl bg-warning/10 border border-warning/30 text-xs text-main flex items-center gap-2"
+        >
+          <Clock size={14} class="text-warning shrink-0" />
+          <span>
+            Terlalu sering mengganti template. Mohon tunggu
+            <strong class="font-bold">{cooldownSeconds} detik</strong> sebelum memilih lagi.
+          </span>
+        </div>
+      {/if}
+
       <div class="space-y-3">
         {#each templates as tpl (tpl.id)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
-            on:click={() => (selectedTemplateId = tpl.id)}
-            class="group relative flex items-start gap-3.5 p-3.5 rounded-2xl border transition-all duration-150 cursor-pointer text-left active:scale-[0.98] {selectedTemplateId ===
+            on:click={() => selectTemplate(tpl.id)}
+            class="group relative flex items-start gap-3.5 p-3.5 rounded-2xl border transition-all duration-150 text-left {cooldownSeconds > 0 && selectedTemplateId !== tpl.id
+              ? 'opacity-60 cursor-not-allowed'
+              : 'cursor-pointer active:scale-[0.98]'} {selectedTemplateId ===
             tpl.id
               ? 'bg-primary/[0.03] border-primary ring-2 ring-primary/20 shadow-xs'
               : 'bg-card border-light hover:border-primary/40 hover:bg-nested/30'}"
@@ -70,12 +113,15 @@
             <div
               class="w-20 h-20 sm:w-22 sm:h-22 rounded-xl overflow-hidden bg-nested border border-light shrink-0 relative"
             >
-              {#if tpl.thumbnailUrl}
+              {#if tpl.thumbnailUrl && !brokenThumbnails[tpl.id]}
                 <img
                   src={getOptimizedCloudinaryUrl(tpl.thumbnailUrl, 200)}
                   alt={tpl.name}
                   class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                   loading="lazy"
+                  on:error={() => {
+                    brokenThumbnails = { ...brokenThumbnails, [tpl.id]: true };
+                  }}
                 />
               {:else}
                 <div
@@ -133,8 +179,9 @@
               <div class="mt-2.5">
                 <button
                   type="button"
-                  on:click|stopPropagation={() => (selectedTemplateId = tpl.id)}
-                  class="text-xs font-bold font-sans px-3 py-1 rounded-lg transition-all {selectedTemplateId ===
+                  disabled={cooldownSeconds > 0 && selectedTemplateId !== tpl.id}
+                  on:click|stopPropagation={() => selectTemplate(tpl.id)}
+                  class="text-xs font-bold font-sans px-3 py-1 rounded-lg transition-all disabled:opacity-60 disabled:cursor-not-allowed {selectedTemplateId ===
                   tpl.id
                     ? 'bg-primary text-white shadow-2xs'
                     : 'bg-nested hover:bg-primary/10 text-main hover:text-primary'}"
@@ -148,13 +195,34 @@
           </div>
         {/each}
       </div>
+
+      <div
+        class="p-3 rounded-xl bg-nested/70 border border-light text-xs text-secondary flex items-center justify-between gap-2 flex-wrap"
+      >
+        <span>
+          Menampilkan maksimal 3 template. Ingin pakai desain lain?
+        </span>
+        <a
+          href={getTemplateGalleryHref(storeId, tenantId)}
+          class="font-bold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+        >
+          <span>Cek Galeri Template</span>
+          <ExternalLink size={12} />
+        </a>
+      </div>
     </div>
 
     <!-- Right Pane: Live Interactive Preview Frame (7 cols) -->
     <OnboardingTemplatePreview
       {activeTemplate}
+      {categories}
       {storeName}
       {subdomain}
+      {waNumber}
+      {address}
+      {googleMapsUrl}
+      {branchMode}
+      {branches}
       {mainDomain}
     />
   </div>

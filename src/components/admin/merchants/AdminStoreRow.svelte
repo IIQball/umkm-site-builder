@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy, tick } from 'svelte';
   import { Badge, Button } from '@/components/ui';
   import { getStoreDirectUrl } from '@/lib/domain';
   import type { AssistedStoreItem } from '@/types/admin';
@@ -13,11 +14,74 @@
   export let onUnsuspend: ((store: AssistedStoreItem) => void) | undefined = undefined;
   export let onGrantLogin: ((store: AssistedStoreItem) => void) | undefined = undefined;
 
+  let isManageMenuOpen = false;
+  let triggerWrapperEl: HTMLDivElement | undefined;
+  let menuEl: HTMLDivElement | undefined;
+  let menuCoords = { top: 0, right: 0 };
+
   $: canGrantOrVerifyEmail = Boolean(!store.tenantEmail || !store.tenantEmailVerified);
   $: grantLoginLabel = store.tenantEmail ? 'Kirim Ulang Akses' : 'Beri Akses Login';
 
   const isStoreActive = (status: string | null | undefined) =>
     status === 'published' || status === 'active';
+
+  $: manageStoreOptions = store.id
+    ? [
+        { label: 'Ubah Info Toko', href: `/onboarding?storeId=${store.id}` },
+        { label: 'Tambah Kategori', href: `/dashboard/categories?storeId=${store.id}` },
+        { label: 'Tambah Produk', href: `/dashboard/products?storeId=${store.id}` },
+        { label: 'Galeri Template', href: `/dashboard/templates?storeId=${store.id}` },
+        { label: 'Beli Template', href: `/templates?tenantId=${store.userId}` },
+      ]
+    : [];
+
+  function closeManageMenu() {
+    isManageMenuOpen = false;
+  }
+
+  async function toggleManageMenu() {
+    if (isManageMenuOpen) {
+      closeManageMenu();
+      return;
+    }
+    if (!triggerWrapperEl) return;
+
+    const rect = triggerWrapperEl.getBoundingClientRect();
+    const estimatedMenuHeight = 228;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUpward = spaceBelow < estimatedMenuHeight && rect.top > estimatedMenuHeight;
+
+    menuCoords = {
+      top: openUpward ? Math.max(8, rect.top - estimatedMenuHeight - 6) : rect.bottom + 6,
+      right: Math.max(8, window.innerWidth - rect.right),
+    };
+    isManageMenuOpen = true;
+    await tick();
+
+    if (openUpward && menuEl) {
+      menuCoords = {
+        ...menuCoords,
+        top: Math.max(8, rect.top - menuEl.offsetHeight - 6),
+      };
+    }
+  }
+
+  function handleWindowClick(event: MouseEvent) {
+    if (!isManageMenuOpen) return;
+    const target = event.target as Node | null;
+    if (target && (triggerWrapperEl?.contains(target) || menuEl?.contains(target))) return;
+    closeManageMenu();
+  }
+
+  function handleWindowKeydown(event: KeyboardEvent) {
+    if (isManageMenuOpen && event.key === 'Escape') {
+      closeManageMenu();
+    }
+  }
+
+  onDestroy(() => {
+    isManageMenuOpen = false;
+  });
 
   $: badge = !store.id
     ? { label: 'Belum Setup', variant: 'warning' as const, dot: true, pulse: false }
@@ -27,6 +91,13 @@
     ? { label: 'Ditangguhkan', variant: 'error' as const, dot: true, pulse: false }
     : { label: 'Draf Toko', variant: 'info' as const, dot: true, pulse: false };
 </script>
+
+<svelte:window
+  on:click={handleWindowClick}
+  on:keydown={handleWindowKeydown}
+  on:scroll={closeManageMenu}
+  on:resize={closeManageMenu}
+/>
 
 <tr class="transition-colors group hover:bg-nested/40">
   <!-- Sequence Number (#) -->
@@ -126,7 +197,7 @@
         </Button>
       {/if}
       {#if !store.id}
-        <!-- Belum Setup: Primary Setup Toko, Secondary Beli Template -->
+        <!-- Belum Setup: Setup Toko | Beli Template -->
         <Button
           href={`/onboarding?tenantId=${store.userId}`}
           variant="primary"
@@ -147,97 +218,71 @@
           <span class="material-symbols-outlined text-xs">shopping_bag</span>
           <span>Beli Template</span>
         </Button>
-       {:else if isStoreActive(store.status)}
-         <!-- Aktif: Primary Kelola Toko, Secondary Beli Template, Tertiary Suspend -->
-         <Button
-           href={`/onboarding?storeId=${store.id}`}
-           variant="primary"
-           size="sm"
-           className="rounded-xl font-bold text-xs"
-           title="Kelola Data Toko"
-         >
-           <span class="material-symbols-outlined text-xs">tune</span>
-           <span>Kelola Toko</span>
-         </Button>
-         <Button
-           href={`/templates?tenantId=${store.userId}`}
-           variant="secondary"
-           size="sm"
-           className="rounded-xl font-bold text-xs"
-           title="Beli Template untuk Toko Ini"
-         >
-           <span class="material-symbols-outlined text-xs">shopping_bag</span>
-           <span>Beli Template</span>
-         </Button>
-         {#if onSuspend}
-           <Button
-             on:click={() => onSuspend?.(store)}
-             variant="secondary"
-             size="sm"
-             className="rounded-xl font-bold text-xs text-error hover:text-error"
-             title="Tangguhkan Toko"
-           >
-             <span class="material-symbols-outlined text-xs">block</span>
-             <span>Tangguhkan</span>
-           </Button>
-         {/if}
-       {:else if store.status === 'suspended'}
-         <!-- Ditangguhkan: Primary Kelola Toko, Secondary Beli Template, Tertiary Pulihkan -->
-         <Button
-           href={`/onboarding?storeId=${store.id}`}
-           variant="primary"
-           size="sm"
-           className="rounded-xl font-bold text-xs"
-           title="Kelola Data Toko"
-         >
-           <span class="material-symbols-outlined text-xs">tune</span>
-           <span>Kelola Toko</span>
-         </Button>
-         <Button
-           href={`/templates?tenantId=${store.userId}`}
-           variant="secondary"
-           size="sm"
-           className="rounded-xl font-bold text-xs"
-           title="Beli Template untuk Toko Ini"
-         >
-           <span class="material-symbols-outlined text-xs">shopping_bag</span>
-           <span>Beli Template</span>
-         </Button>
-         {#if onUnsuspend}
-           <Button
-             on:click={() => onUnsuspend?.(store)}
-             variant="secondary"
-             size="sm"
-             className="rounded-xl font-bold text-xs text-success hover:text-success"
-             title="Pulihkan Toko"
-           >
-             <span class="material-symbols-outlined text-xs">restore</span>
-             <span>Pulihkan</span>
-           </Button>
-         {/if}
-       {:else}
-         <!-- Draft: Primary Kelola Toko, Secondary Beli Template -->
-         <Button
-           href={`/onboarding?storeId=${store.id}`}
-           variant="primary"
-           size="sm"
-           className="rounded-xl font-bold text-xs"
-           title="Kelola Data Toko"
-         >
-           <span class="material-symbols-outlined text-xs">tune</span>
-           <span>Kelola Toko</span>
-         </Button>
-         <Button
-           href={`/templates?tenantId=${store.userId}`}
-           variant="secondary"
-           size="sm"
-           className="rounded-xl font-bold text-xs"
-           title="Beli Template untuk Toko Ini"
-         >
-           <span class="material-symbols-outlined text-xs">shopping_bag</span>
-           <span>Beli Template</span>
-         </Button>
-       {/if}
+      {:else}
+        <!-- Sudah Ada Toko (Aktif, Draft, atau Ditangguhkan): Dropdown Kelola Toko -->
+        <div class="inline-block" bind:this={triggerWrapperEl}>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            className="rounded-xl font-bold text-xs"
+            title="Kelola Toko"
+            ariaPressed={isManageMenuOpen}
+            on:click={toggleManageMenu}
+          >
+            <span class="material-symbols-outlined text-xs">tune</span>
+            <span>Kelola Toko</span>
+            <span class="material-symbols-outlined text-xs transition-transform duration-150 {isManageMenuOpen ? 'rotate-180' : ''}">
+              expand_more
+            </span>
+          </Button>
+        </div>
+
+        {#if isManageMenuOpen}
+          <div
+            bind:this={menuEl}
+            role="menu"
+            style="top: {menuCoords.top}px; right: {menuCoords.right}px;"
+            class="fixed z-50 w-48 rounded-2xl bg-card border border-light shadow-xl py-1.5 text-left animate-fade-in-up"
+          >
+            {#each manageStoreOptions as option}
+              <a
+                href={option.href}
+                role="menuitem"
+                on:click={closeManageMenu}
+                class="flex items-center justify-between px-3.5 py-2 text-xs font-semibold text-main hover:bg-nested hover:text-primary transition-colors"
+              >
+                <span>{option.label}</span>
+                <span class="material-symbols-outlined text-xs text-muted">chevron_right</span>
+              </a>
+            {/each}
+          </div>
+        {/if}
+
+        {#if isStoreActive(store.status) && onSuspend}
+          <Button
+            on:click={() => onSuspend?.(store)}
+            variant="secondary"
+            size="sm"
+            className="rounded-xl font-bold text-xs text-error hover:text-error"
+            title="Tangguhkan Toko"
+          >
+            <span class="material-symbols-outlined text-xs">block</span>
+            <span>Tangguhkan</span>
+          </Button>
+        {:else if store.status === 'suspended' && onUnsuspend}
+          <Button
+            on:click={() => onUnsuspend?.(store)}
+            variant="secondary"
+            size="sm"
+            className="rounded-xl font-bold text-xs text-success hover:text-success"
+            title="Pulihkan Toko"
+          >
+            <span class="material-symbols-outlined text-xs">restore</span>
+            <span>Pulihkan</span>
+          </Button>
+        {/if}
+      {/if}
     </div>
   </td>
 </tr>

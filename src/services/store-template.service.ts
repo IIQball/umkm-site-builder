@@ -126,7 +126,14 @@ export async function validateTemplateOwnership(
   }
 
   const isOwner = store.userId === userId;
-  const isAssistingAdmin = Boolean(store.registeredBy && store.registeredBy === userId);
+  let isAssistingAdmin = Boolean(store.registeredBy && store.registeredBy === userId);
+  if (!isOwner && !isAssistingAdmin) {
+    const [owner] = await db
+      .select({ registeredBy: users.registeredBy })
+      .from(users)
+      .where(eq(users.id, store.userId));
+    isAssistingAdmin = Boolean(owner?.registeredBy && owner.registeredBy === userId);
+  }
 
   if (!isOwner && !isAssistingAdmin) {
     throw new AppError('Anda tidak memiliki akses ke toko ini', 403, undefined, 'STORE_FORBIDDEN');

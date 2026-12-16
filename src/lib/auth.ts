@@ -7,6 +7,7 @@ import { sendEmail, getEmailLogoUrl } from '@/lib/utils/email';
 import { readRuntimeEnv } from '@/lib/config/env-validator';
 import { buildResetOrActivationEmail, buildVerificationOtpEmail } from '@/lib/auth/email-templates';
 import { resolveAuthBaseAndOrigins, resolveResetCallbackUrl } from '@/lib/auth/url-helpers';
+import { resolveTrustedSignupRole } from '@/lib/auth/internal-role';
 import type { AuthenticatedUser } from '@/types';
 
 export type { AuthenticatedUser };
@@ -129,11 +130,15 @@ function createAuth(secret: string) {
             }
           }
 
+          const role = isOAuthFlow
+            ? 'tenant'
+            : resolveTrustedSignupRole(ctx?.headers ?? ctx?.request?.headers);
+
           return {
             data: {
               ...user,
               emailVerified: user.emailVerified ?? false,
-              role: 'tenant',
+              role,
               registeredBy: null,
               status: 'active',
             },
@@ -289,5 +294,5 @@ export async function getAuthenticatedUser(request: Request): Promise<Authentica
 
 export {
   isDesigner, isActive, isAuthorizedDesigner, isAdmin, isAuthorizedAdmin,
-  isSuperAdmin, isAuthorizedSuperAdmin, assertSuperAdminAction, canManageStore, getRedirectUrlForRole,
+  isSuperAdmin, isAuthorizedSuperAdmin, assertSuperAdminAction, canManageStore, canAdminManageTenant, getRedirectUrlForRole,
 } from './auth/guards';

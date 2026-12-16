@@ -15,11 +15,10 @@ export interface ReturningQuery<T> {
  * Creates one with zero balance if not found.
  */
 export async function getOrCreateWallet(designerId: string, client: DbExecutor) {
-  const existingWallets = await client
-    .select()
-    .from(wallets)
-    .where(eq(wallets.userId, designerId))
-    .limit(1);
+  const selectQuery = client.select().from(wallets).where(eq(wallets.userId, designerId));
+  const existingWallets = typeof (selectQuery as Record<string, unknown>).for === 'function'
+    ? await (selectQuery as unknown as { for: (mode: string) => { limit: (n: number) => Promise<Array<typeof wallets.$inferSelect>> } }).for('update').limit(1)
+    : await selectQuery.limit(1);
 
   if (existingWallets && existingWallets.length > 0) {
     return existingWallets[0];

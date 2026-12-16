@@ -83,7 +83,10 @@ export const manualTenantRegistrationSchema = z.object({
     .trim()
     .min(3, 'Nama minimal 3 karakter')
     .max(100, 'Nama maksimal 100 karakter'),
-  phone: phoneField,
+  phone: z.preprocess(
+    (value) => typeof value === 'string' && !value.trim() ? undefined : value,
+    phoneField.optional()
+  ),
 });
 
 export const manualStaffRegistrationSchema = z.object({

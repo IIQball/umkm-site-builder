@@ -3,7 +3,7 @@ import { db } from '@/db';
 import { stores } from '@/db/schema';
 import { RegisterSubdomainInput } from '@/lib/stores/schemas';
 import { getAuthenticatedUser } from '@/lib/auth';
-import { hasExistingStore, isSubdomainTaken } from '@/services/stores';
+import { canOnboardMerchant, hasExistingStore, isSubdomainTaken } from '@/services/stores';
 import { ZodError } from 'zod';
 import { handleApiRoute, jsonSuccess, jsonError, parseJsonBody } from '@/lib/utils/api-handler';
 import { resolveStoreCoordinates } from '@/lib/stores/coordinates';
@@ -34,6 +34,10 @@ export const POST: APIRoute = async ({ request }) => {
     try {
       const body = await parseJsonBody(request);
       const { subdomain, googleMapsUrl, tenantId } = RegisterSubdomainInput.parse(body);
+
+      if (isAdminOrSuper && (!tenantId || !(await canOnboardMerchant(user, tenantId)))) {
+        return jsonError('Anda tidak memiliki izin membuat toko untuk merchant ini', 403, undefined, 'FORBIDDEN');
+      }
 
       const targetUserId = isAdminOrSuper && tenantId ? tenantId : user.id;
       const registeredBy = isAdminOrSuper ? user.id : null;

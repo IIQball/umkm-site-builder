@@ -17,6 +17,7 @@
   export let csTitle: string = 'Butuh Bantuan Langsung?';
   export let csDesc: string = 'Tim customer service kami siap membalas pesan dan membantu konsultasi produk Anda.';
   export let csButtonText: string = 'Chat WhatsApp CS Toko';
+  export let isLiveStorefront: boolean = false;
 
   $: CsIconComponent = resolveFeatureIcon(csIcon);
 
@@ -133,7 +134,7 @@
         {csDesc}
       </p>
       <a
-        href={buildWhatsAppHelpLink(waNumber)}
+        href={buildWhatsAppHelpLink(waNumber, undefined, isLiveStorefront)}
         target="_blank"
         rel="noopener noreferrer"
         on:click|stopPropagation

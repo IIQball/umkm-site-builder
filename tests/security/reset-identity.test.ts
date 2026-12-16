@@ -1,95 +1,229 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/db/client', () => {
-  const mockDb = {
+const mocks = vi.hoisted(() => ({
+  verification: vi.fn(),
+  user: vi.fn(),
+  invitation: vi.fn(),
+  reset: vi.fn(),
+  requestPasswordReset: vi.fn(),
+  update: vi.fn(),
+  delete: vi.fn(),
+  audit: vi.fn(),
+  txError: false,
+}));
+
+vi.mock('@/db/index', () => ({
+  db: {
     query: {
-      verifications: { findFirst: vi.fn() },
-      users: { findFirst: vi.fn() },
-      tenantInvitations: { findFirst: vi.fn() },
+      verifications: { findFirst: mocks.verification },
+      users: { findFirst: mocks.user },
+      tenantInvitations: { findFirst: mocks.invitation },
     },
-    insert: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) })),
-  };
-  return { db: mockDb, getDb: () => mockDb };
-});
-vi.mock('@/db/index', async () => {
-  const { db } = await import('@/lib/db/client');
-  return {
-    db,
-    users: { id: 'id', status: 'status', emailVerified: 'email_verified' },
-    sessions: { userId: 'user_id' },
-    tenantInvitations: { id: 'id', email: 'email', expiresAt: 'expires' },
-    verifications: { identifier: 'identifier', expiresAt: 'expires' },
-  };
-});
-vi.mock('@/lib/auth', () => ({ auth: { api: { resetPassword: vi.fn() } } }));
+    update: mocks.update,
+    delete: mocks.delete,
+  },
+  users: { id: 'id', status: 'status', email: 'email', emailVerified: 'email_verified' },
+  sessions: { userId: 'user_id' },
+  tenantInvitations: { id: 'id', email: 'email', expiresAt: 'expires' },
+  verifications: { identifier: 'identifier', expiresAt: 'expires' },
+}));
 
-import { db } from '@/db/index';
-import { db as clientDb } from '@/lib/db/client';
-import { auth } from '@/lib/auth';
+vi.mock('@/lib/auth', () => ({
+  auth: {
+    api: {
+      resetPassword: mocks.reset,
+      requestPasswordReset: mocks.requestPasswordReset,
+    },
+  },
+}));
 
-let POST: typeof import('@/pages/api/auth/reset-password').POST;
-beforeAll(async () => {
-  ({ POST } = await import('@/pages/api/auth/reset-password'));
-});
+vi.mock('@/lib/db/transaction', () => ({
+  withTransaction: async (cb: (tx: unknown) => unknown) => {
+    if (mocks.txError) throw new Error('Transaction failed');
+    return cb({
+      update: mocks.update,
+      delete: mocks.delete,
+    });
+  },
+}));
 
-const mockVerification = clientDb.query.verifications.findFirst as ReturnType<typeof vi.fn>;
-const mockUser = clientDb.query.users.findFirst as ReturnType<typeof vi.fn>;
-const mockInvitation = clientDb.query.tenantInvitations.findFirst as ReturnType<typeof vi.fn>;
-const mockReset = auth.api.resetPassword as unknown as ReturnType<typeof vi.fn>;
-const insertValues = vi.fn().mockResolvedValue(undefined);
+vi.mock('@/services/audit.service', () => ({ logActivity: mocks.audit }));
+
+import { POST } from '../../src/pages/api/auth/reset-password';
 
 describe('password reset identity', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (clientDb.insert as ReturnType<typeof vi.fn>).mockReturnValue({ values: insertValues });
-    mockVerification.mockResolvedValue({ value: 'token-owner' });
-    mockUser.mockResolvedValue({ id: 'token-owner', email: 'owner@example.test', role: 'tenant', status: 'suspended' });
-    mockReset.mockResolvedValue({});
+    mocks.txError = false;
+    mocks.verification.mockResolvedValue({ value: 'token-owner' });
+    mocks.user.mockResolvedValue({ id: 'token-owner', email: 'owner@example.test', role: 'tenant', status: 'suspended' });
+    mocks.reset.mockResolvedValue({});
+    mocks.requestPasswordReset.mockResolvedValue({});
+    mocks.delete.mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
   });
-  it('ignores the supplied uid and does not activate a suspended user', async () => {
-    const request = new Request('https://example.test/api/auth/reset-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'token', password: 'password123', uid: 'other-user' }) });
+
+  it('ignores supplied uid and does not activate suspended user', async () => {
+    const request = new Request('https://example.test/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'token', password: 'password123', uid: 'other-user' }),
+    });
+
     const response = await POST({ request } as Parameters<typeof POST>[0]);
     expect(response.status).toBe(200);
-    expect(db.update).not.toHaveBeenCalled();
-    expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({ userId: 'token-owner' }));
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ userId: 'token-owner' }));
   });
-  it('rejects pending accounts without a valid invitation before changing the password', async () => {
-    mockUser.mockResolvedValue({ id: 'token-owner', email: 'owner@example.test', status: 'pending', registeredBy: 'admin' });
-    mockInvitation.mockResolvedValue(undefined);
-    const request = new Request('https://example.test/api/auth/reset-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'token', password: 'password123' }) });
-    const response = await POST({ request } as Parameters<typeof POST>[0]);
-    expect(response.status).toBe(400);
-    expect(mockReset).not.toHaveBeenCalled();
-  });
-  it('verifies email for an active phone-registered tenant with a valid invitation', async () => {
-    mockUser.mockResolvedValue({
+
+  it('fails when pending tenant invitation is missing', async () => {
+    mocks.user.mockResolvedValue({
       id: 'token-owner',
-      email: 'keluarga@example.test',
+      email: 'owner@example.test',
       role: 'tenant',
-      status: 'active',
-      emailVerified: false,
-      registeredBy: 'admin-1',
+      status: 'pending',
     });
-    mockInvitation.mockResolvedValue({
-      id: 'inv-1',
-      email: 'keluarga@example.test',
-      invitedBy: 'admin-1',
-      acceptedAt: null,
-    });
-    const whereMock = vi.fn(() => ({ returning: vi.fn().mockResolvedValue([{ id: 'token-owner' }]) }));
-    const setMock = vi.fn(() => ({ where: whereMock }));
-    (db.update as ReturnType<typeof vi.fn>).mockReturnValue({ set: setMock });
+    mocks.invitation.mockResolvedValue(undefined);
 
     const request = new Request('https://example.test/api/auth/reset-password', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ token: 'token', password: 'password123' }),
     });
+
     const response = await POST({ request } as Parameters<typeof POST>[0]);
+    expect(response.status).toBe(400);
+    expect(mocks.reset).not.toHaveBeenCalled();
+  });
+
+  it('updates user status when valid', async () => {
+    mocks.user.mockResolvedValue({
+      id: 'token-owner',
+      email: 'owner@example.test',
+      role: 'tenant',
+      status: 'pending',
+      registeredBy: 'admin',
+    });
+    mocks.invitation.mockResolvedValue({
+      id: 'invitation',
+      email: 'owner@example.test',
+      invitedBy: 'admin',
+      acceptedAt: null,
+    });
+
+    const returning = vi.fn().mockResolvedValue([{ id: 'token-owner' }]);
+    const set = vi.fn(() => ({ where: vi.fn(() => ({ returning })) }));
+    mocks.update.mockReturnValue({ set });
+
+    const request = new Request('https://example.test/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'token', password: 'password123' }),
+    });
+
+    const response = await POST({ request } as Parameters<typeof POST>[0]);
+
+    if (response.status !== 200) {
+      console.error('RESPONSE ERROR BODY:', await response.json());
+    }
     expect(response.status).toBe(200);
-    expect(mockReset).toHaveBeenCalled();
-    expect(setMock).toHaveBeenCalledWith(expect.objectContaining({ status: 'active', emailVerified: true }));
+    expect(mocks.reset).toHaveBeenCalled();
+    expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: 'active', emailVerified: true }));
+  });
+
+  it('ensures activation, session deletion, and invitation deletion happen atomically when invitation present', async () => {
+    const email = 'owner@example.test';
+    mocks.user.mockResolvedValue({
+      id: 'token-owner',
+      email,
+      role: 'tenant',
+      status: 'active',
+      emailVerified: false,
+      registeredBy: 'admin',
+    });
+    mocks.invitation.mockResolvedValue({ id: 'invitation', email, invitedBy: 'superadmin', acceptedAt: null });
+
+    const returning = vi.fn().mockResolvedValue([{ id: 'token-owner' }]);
+    const updateReturn = { set: vi.fn(() => ({ where: vi.fn(() => ({ returning })) })) };
+    mocks.update.mockReturnValue(updateReturn);
+    const deleteWhere = vi.fn().mockResolvedValue([]);
+    mocks.delete.mockReturnValue({ where: deleteWhere });
+
+    const request = new Request('https://example.test/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'token', password: 'password123' }),
+    });
+
+    const response = await POST({ request } as Parameters<typeof POST>[0]);
+
+    if (response.status !== 200) {
+      console.error('RESPONSE ERROR BODY:', await response.json());
+    }
+    expect(response.status).toBe(200);
+    expect(mocks.reset).toHaveBeenCalled();
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+    expect(deleteWhere).toHaveBeenCalledTimes(2);
+  });
+
+  it('handles verified merchant activation failure when withTransaction errors and sends fresh activation email', async () => {
+    const email = 'owner@example.test';
+    mocks.user.mockResolvedValue({
+      id: 'token-owner',
+      email,
+      role: 'tenant',
+      status: 'pending',
+      registeredBy: 'admin',
+    });
+    mocks.invitation.mockResolvedValue({
+      id: 'invitation',
+      email,
+      invitedBy: 'admin',
+      acceptedAt: null,
+    });
+    mocks.txError = true;
+
+    const request = new Request('https://example.test/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'token', password: 'password123' }),
+    });
+
+    const response = await POST({ request } as Parameters<typeof POST>[0]);
+    expect(response.status).toBe(400);
+    const data = await response.json();
+    expect(data.message.toLowerCase()).toContain('tautan aktivasi baru telah dikirimkan');
+    expect(mocks.requestPasswordReset).toHaveBeenCalledWith(expect.objectContaining({
+      body: { email },
+    }));
+  });
+
+  it('tells merchant to ask admin if resend password reset errors', async () => {
+    const email = 'owner@example.test';
+    mocks.user.mockResolvedValue({
+      id: 'token-owner',
+      email,
+      role: 'tenant',
+      status: 'pending',
+      registeredBy: 'admin',
+    });
+    mocks.invitation.mockResolvedValue({
+      id: 'invitation',
+      email,
+      invitedBy: 'admin',
+      acceptedAt: null,
+    });
+    mocks.txError = true;
+    mocks.requestPasswordReset.mockRejectedValue(new Error('SMTP failure'));
+
+    const request = new Request('https://example.test/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'token', password: 'password123' }),
+    });
+
+    const response = await POST({ request } as Parameters<typeof POST>[0]);
+    expect(response.status).toBe(400);
+    const data = await response.json();
+    expect(data.message).toContain('minta admin Anda untuk mengirim ulang undangan');
   });
 });

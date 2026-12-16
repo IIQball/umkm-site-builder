@@ -1,7 +1,7 @@
 import { db } from '@/lib/db/client';
 import { withTransaction } from '@/lib/db/transaction';
 import { payoutRequests, bankAccounts, walletMutations, notifications, users } from '@/db/schema';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, and } from 'drizzle-orm';
 import { xenditClient } from '@/lib/finance/xendit';
 import { creditWallet } from '@/services/finance/wallet.service';
 import { AppError } from '@/lib/utils';
@@ -23,33 +23,35 @@ export function formatPayoutFailureMessage(
   if (code && FAILURE_CODE_MESSAGES[code]) {
     return FAILURE_CODE_MESSAGES[code];
   }
-  if (failureMessage) {
-    return code ? `${failureMessage} (${code})` : failureMessage;
+  if (failureMessage && failureMessage.trim()) {
+    return failureMessage.trim();
   }
-  if (code) {
-    return `Transfer payout gagal pada gateway (${code}). Periksa kembali nomor rekening Anda.`;
-  }
-  return 'Transfer payout gagal pada gateway. Periksa kembali nomor rekening Anda.';
+  return code ? `Pencairan gagal dengan kode: ${code}` : 'Pencairan gagal diproses oleh bank tujuan.';
 }
 
-async function notifyPayoutFailure(params: {
+interface NotifyFailureParams {
+  ownerUserId?: string | null;
   payoutId: string;
-  ownerUserId?: string;
   amount: number;
   reason: string;
-  failureCode?: string;
-}): Promise<void> {
+  failureCode?: string | null;
+}
+
+async function notifyFailure(params: NotifyFailureParams): Promise<void> {
   try {
-    const adminRows = await db
+    const now = new Date();
+    const recipients = new Map<string, string>();
+
+    if (params.ownerUserId) {
+      recipients.set(params.ownerUserId, 'designer');
+    }
+
+    const admins = await db
       .select({ id: users.id, role: users.role })
       .from(users)
-      .where(inArray(users.role, ['admin', 'superadmin']));
+      .where(inArray(users.role, ['superadmin', 'admin'] as const));
 
-    const recipients = new Map<string, string>();
-    if (params.ownerUserId) {
-      recipients.set(params.ownerUserId, 'owner');
-    }
-    for (const admin of adminRows || []) {
+    for (const admin of admins) {
       if (admin?.id && !recipients.has(admin.id)) {
         recipients.set(admin.id, admin.role);
       }
@@ -57,14 +59,13 @@ async function notifyPayoutFailure(params: {
 
     if (recipients.size === 0) return;
 
-    const now = new Date();
     const rows = Array.from(recipients.entries()).map(([userId, recipientType]) => ({
       id: `notif_po_fail_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       userId,
-      type: 'store_managed_by_admin' as const,
-      title: 'Pencairan Dana Gagal - Perbaiki Nomor Rekening',
+      type: 'template_reviewed' as const,
+      title: recipientType === 'designer' ? 'Dana Gagal Dicairkan' : 'Pencairan Dana Gagal - Perbaiki Nomor Rekening',
       message:
-        recipientType === 'owner'
+        recipientType === 'designer'
           ? `Pencairan dana (${params.payoutId}) gagal: ${params.reason} Saldo Anda telah dikembalikan. Silakan perbarui nomor rekening di halaman Dompet.`
           : `Pencairan dana (${params.payoutId}) gagal: ${params.reason} Saldo telah dikembalikan ke dompet pengguna terkait.`,
       isRead: false,
@@ -80,12 +81,12 @@ async function notifyPayoutFailure(params: {
 
     await db.insert(notifications).values(rows);
   } catch (err) {
-    console.error('[payout.notifyFailure] Failed to dispatch payout failure notifications:', err);
+    console.error('[payout.notifyFailure] Failed dispatch payout failure notifications:', err);
   }
 }
 
 /**
- * Initiates payout request disbursement to Xendit.
+ * Initiates payout request disbursement Xendit.
  */
 export async function createXenditDisbursement(payoutRequestId: string): Promise<void> {
   const [payout] = await db
@@ -108,8 +109,9 @@ export async function createXenditDisbursement(payoutRequestId: string): Promise
     throw new AppError('Bank account not found', 404, undefined, 'BANK_ACCOUNT_NOT_FOUND');
   }
 
+  let result: Awaited<ReturnType<typeof xenditClient.createDisbursement>>;
   try {
-    const result = await xenditClient.createDisbursement({
+    result = await xenditClient.createDisbursement({
       externalId: payout.id,
       amount: payout.amount,
       bankCode: bankAcc.bankCode || bankAcc.bankName,
@@ -117,45 +119,82 @@ export async function createXenditDisbursement(payoutRequestId: string): Promise
       accountNumber: bankAcc.accountNumber,
       description: `Penarikan Dana Desainer - ${payout.id}`,
     });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown Xendit error';
+    const ownerUserId = payout.userId;
+    const isTimeoutOrUnknown = /timeout|network|socket|conn|econn|ETIMEDOUT|ECONNRESET/i.test(errorMessage);
 
+    if (!isTimeoutOrUnknown) {
+      await withTransaction(async (tx) => {
+        const [updated] = await tx
+          .update(payoutRequests)
+          .set({
+            gatewayMessage: errorMessage,
+            status: 'rejected' as PayoutStatus,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, 'processing')))
+          .returning();
+
+        if (updated) {
+          if (ownerUserId) {
+            await creditWallet({
+              designerId: ownerUserId,
+              amount: Number(payout.amount),
+              description: `Pengembalian Dana Pencairan Gagal (${payout.id})`,
+              referenceId: payout.id,
+              tx,
+            });
+          }
+          await notifyFailure({
+            ownerUserId,
+            payoutId: payout.id,
+            amount: Number(payout.amount),
+            reason: formatPayoutFailureMessage('REJECTED_BY_CHANNEL', errorMessage),
+            failureCode: 'REJECTED_BY_CHANNEL',
+          });
+        }
+      });
+    } else {
+      await db
+        .update(payoutRequests)
+        .set({
+          gatewayMessage: `Pending/Unknown Gateway Outcome: ${errorMessage}`,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, 'processing')));
+    }
+
+    if (error instanceof AppError) {
+      throw error;
+    }
+    throw new AppError(errorMessage, 400, 'XENDIT_DISBURSEMENT_ERROR');
+  }
+
+  // Bookkeeping only — the gateway already moved the money, so a failure here
+  // must never trigger the refund path above.
+  try {
     await db
       .update(payoutRequests)
       .set({
         xenditPayoutId: result.id,
-        gatewayReference: result.externalId,
         updatedAt: new Date(),
       })
-      .where(eq(payoutRequests.id, payout.id));
+      .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, 'processing')));
 
-    // Update walletMutations referenceId to match the Xendit payout id
-    try {
+    if (result.id) {
       await db
         .update(walletMutations)
-        .set({
-          referenceId: result.id || payout.id,
-        })
+        .set({ referenceId: result.id })
         .where(eq(walletMutations.referenceId, payout.id));
-    } catch {
-      // Non-blocking fallback; getDesignerWalletSummary dynamically synchronizes referenceId
     }
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Disbursement creation failed';
-    await db
-      .update(payoutRequests)
-      .set({
-        gatewayMessage: errorMessage,
-        updatedAt: new Date(),
-      })
-      .where(eq(payoutRequests.id, payout.id));
-    if (error instanceof AppError) {
-      throw error;
-    }
-    throw new AppError(errorMessage, 400, undefined, 'XENDIT_DISBURSEMENT_ERROR');
+  } catch (bookkeepingError) {
+    console.error('[payout.createXenditDisbursement] Post-disbursement bookkeeping failed:', bookkeepingError);
   }
 }
 
 /**
- * Handles Xendit webhook callback for payout disbursements.
+ * Handles Xendit webhook callback for payout disbursements atomically and idempotently.
  */
 export async function processDisbursementWebhook(payload: {
   id?: string;
@@ -176,90 +215,222 @@ export async function processDisbursementWebhook(payload: {
     };
   }
 
-  const [payout] = await db
-    .select()
-    .from(payoutRequests)
-    .where(eq(payoutRequests.id, requestId))
-    .limit(1);
+  const normalizedStatus = payload.status.toUpperCase();
+  const isCompleted = normalizedStatus === 'COMPLETED' || normalizedStatus === 'SUCCESS' || normalizedStatus === 'SUCCEEDED';
+  const isFailedOrRejected = normalizedStatus === 'FAILED' || normalizedStatus === 'REJECTED' || normalizedStatus === 'REVERSED';
 
-  if (!payout) {
+  if (!isCompleted && !isFailedOrRejected) {
     return {
       status: 'ignored',
-      message: 'Payout request not found',
+      message: `Unhandled disbursement status: ${payload.status}`,
     };
   }
 
-  const normalizedStatus = payload.status.toUpperCase();
+  const executeWithClient = async (client: DbExecutor): Promise<PayoutDisbursementResult> => {
+    const [payout] = await client
+      .select()
+      .from(payoutRequests)
+      .where(eq(payoutRequests.id, requestId))
+      .limit(1);
 
-  if (normalizedStatus === 'COMPLETED' || normalizedStatus === 'SUCCESS' || normalizedStatus === 'SUCCEEDED') {
-    await db
-      .update(payoutRequests)
-      .set({
-        status: 'completed' as PayoutStatus,
-        updatedAt: new Date(),
-      })
-      .where(eq(payoutRequests.id, payout.id));
+    if (!payout) {
+      return {
+        status: 'ignored',
+        message: 'Payout request not found',
+      };
+    }
 
-    return {
-      status: 'completed',
-      message: 'Payout disbursement processed successfully',
-    };
-  }
+    const currentStatus = (payout.status || '').toLowerCase();
 
-  if (normalizedStatus === 'FAILED' || normalizedStatus === 'REJECTED' || normalizedStatus === 'REVERSED') {
-    const failureCode = payload.failure_code || payload.failureCode;
-    const reason = formatPayoutFailureMessage(failureCode, payload.failure_message);
-    const ownerUserId =
-      (payout as { userId?: string; designerId?: string }).userId ??
-      (payout as { designerId?: string }).designerId;
+    // Stale success after rejected is ignored
+    if (isCompleted && currentStatus === 'rejected') {
+      return {
+        status: 'ignored',
+        message: `Ignoring completed/success webhook because payout is already rejected`,
+      };
+    }
 
-    const executeRollback = async (client: DbExecutor) => {
-      await client
+    // Already completed/success is idempotent (no-op success)
+    if (isCompleted && currentStatus === 'completed') {
+      return {
+        status: 'completed',
+        message: 'Payout request already completed',
+      };
+    }
+
+    // Already rejected is idempotent (no-op failure)
+    if (isFailedOrRejected && currentStatus === 'rejected') {
+      return {
+        status: 'rejected',
+        message: 'Payout request already rejected',
+      };
+    }
+
+    // Valid reversal from completed only
+    if (isFailedOrRejected && currentStatus === 'completed') {
+      const failureCode = payload.failure_code || payload.failureCode;
+      const reason = formatPayoutFailureMessage(failureCode, payload.failure_message);
+      const ownerUserId = (payout as { userId?: string }).userId;
+
+      const updateOp = client
         .update(payoutRequests)
         .set({
           status: 'rejected' as PayoutStatus,
           gatewayMessage: reason,
           updatedAt: new Date(),
         })
-        .where(eq(payoutRequests.id, payout.id));
+        .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, 'completed')));
+
+      let updatedRecord: unknown = null;
+      const opAny = updateOp as unknown as { returning?: () => Promise<unknown[]> };
+      if (typeof opAny.returning === 'function') {
+        const res = await opAny.returning();
+        updatedRecord = res && res[0];
+      } else {
+        await updateOp;
+        const [refreshed] = await client.select().from(payoutRequests).where(eq(payoutRequests.id, payout.id)).limit(1);
+        updatedRecord = refreshed;
+      }
+
+      if (!updatedRecord) {
+        return {
+          status: 'ignored',
+          message: 'Payout state transition conflict',
+        };
+      }
 
       if (ownerUserId) {
         await creditWallet({
           designerId: ownerUserId,
-          amount: payout.amount,
-          description: `Refund Penarikan Dana Gagal (Ref: ${payout.id})`,
+          amount: Number(payout.amount),
+          description: `Pengembalian Dana Pencairan Reversed (${payout.id})`,
           referenceId: payout.id,
           tx: client,
         });
       }
-    };
 
-    if (payload.tx) {
-      await executeRollback(payload.tx);
-    } else {
-      await withTransaction(async (tx) => {
-        await executeRollback(tx);
-      });
+      if (!payload.tx) {
+        await notifyFailure({
+          ownerUserId,
+          payoutId: payout.id,
+          amount: Number(payout.amount),
+          reason,
+          failureCode,
+        });
+      }
+
+      return {
+        status: 'rejected',
+        message: 'Payout reversed from completed and funds successfully refunded',
+      };
     }
 
-    await notifyPayoutFailure({
-      payoutId: payout.id,
-      ownerUserId,
-      amount: payout.amount,
-      reason,
-      failureCode,
-    });
+    // Normal processing transition completed
+    if (isCompleted) {
+      const updateOp = client
+        .update(payoutRequests)
+        .set({
+          status: 'completed' as PayoutStatus,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, payout.status)));
+
+      let updatedRecord: unknown = null;
+      const opAny = updateOp as unknown as { returning?: () => Promise<unknown[]> };
+      if (typeof opAny.returning === 'function') {
+        const res = await opAny.returning();
+        updatedRecord = res && res[0];
+      } else {
+        await updateOp;
+        const [refreshed] = await client.select().from(payoutRequests).where(eq(payoutRequests.id, payout.id)).limit(1);
+        updatedRecord = refreshed;
+      }
+
+      if (!updatedRecord) {
+        return {
+          status: 'ignored',
+          message: 'Payout state transition conflict',
+        };
+      }
+
+      return {
+        status: 'completed',
+        message: 'Payout disbursement processed successfully',
+      };
+    }
+
+    // Normal processing for transition to rejected / failed
+    if (isFailedOrRejected) {
+      const failureCode = payload.failure_code || payload.failureCode;
+      const reason = formatPayoutFailureMessage(failureCode, payload.failure_message);
+      const ownerUserId = (payout as { userId?: string }).userId;
+
+      const updateOp = client
+        .update(payoutRequests)
+        .set({
+          status: 'rejected' as PayoutStatus,
+          gatewayMessage: reason,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(payoutRequests.id, payout.id), eq(payoutRequests.status, payout.status)));
+
+      let updatedRecord: unknown = null;
+      const opAny = updateOp as unknown as { returning?: () => Promise<unknown[]> };
+      if (typeof opAny.returning === 'function') {
+        const res = await opAny.returning();
+        updatedRecord = res && res[0];
+      } else {
+        await updateOp;
+        const [refreshed] = await client.select().from(payoutRequests).where(eq(payoutRequests.id, payout.id)).limit(1);
+        updatedRecord = refreshed;
+      }
+
+      if (!updatedRecord) {
+        return {
+          status: 'ignored',
+          message: 'Payout state transition conflict',
+        };
+      }
+
+      if (ownerUserId) {
+        await creditWallet({
+          designerId: ownerUserId,
+          amount: Number(payout.amount),
+          description: `Pengembalian Dana Pencairan Gagal (${payout.id})`,
+          referenceId: payout.id,
+          tx: client,
+        });
+      }
+
+      if (!payload.tx) {
+        await notifyFailure({
+          ownerUserId,
+          payoutId: payout.id,
+          amount: Number(payout.amount),
+          reason,
+          failureCode,
+        });
+      }
+
+      return {
+        status: 'rejected',
+        message: 'Payout rejected and funds successfully refunded',
+      };
+    }
 
     return {
-      status: 'rejected',
-      message: 'Payout disbursement failed and balance refunded',
+      status: 'ignored',
+      message: `Unhandled disbursement status: ${payload.status}`,
     };
-  }
-
-  return {
-    status: 'ignored',
-    message: `Unhandled disbursement status: ${payload.status}`,
   };
+
+  if (payload.tx) {
+    return await executeWithClient(payload.tx);
+  } else {
+    return await withTransaction(async (tx) => {
+      return await executeWithClient(tx);
+    });
+  }
 }
 
 export const payoutService = {

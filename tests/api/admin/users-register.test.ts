@@ -92,6 +92,16 @@ describe('POST /api/admin/users/register', () => {
     expect(db.insert).toHaveBeenCalledTimes(2); // users + activityLogs
   });
 
+  it.each([undefined, '  '])('registers an active assisted tenant without a phone (%s)', async (phone) => {
+    const response = await POST(mockContext({ role: 'tenant', name: 'Budi Santoso', phone })) as Response;
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.data).toMatchObject({ status: 'active', phone: null });
+    expect(db.select).not.toHaveBeenCalled();
+    expect(auth.api.signUpEmail).not.toHaveBeenCalled();
+  });
+
   it('returns 400 when tenant phone contains symbols or invalid length', async () => {
     const response = (await POST(
       mockContext({

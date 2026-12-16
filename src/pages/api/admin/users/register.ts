@@ -22,23 +22,25 @@ export const POST: APIRoute = async (context): Promise<Response> => {
       throw new AppError(`Sebagai Admin, Anda hanya diizinkan untuk mendaftarkan merchant (tenant). Hanya Superadmin yang dapat mendaftarkan role ${validated.role}.`, 403);
     }
 
-    // Tenant registration by Admin/Superadmin: immediately active via phone number (no email/password verification required)
     if (validated.role === 'tenant') {
-      const existingPhone = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(and(eq(users.phone, validated.phone), isNull(users.deletedAt)))
-        .limit(1);
+      const phone = validated.phone ?? null;
+      if (phone) {
+        const existingPhone = await db
+          .select({ id: users.id })
+          .from(users)
+          .where(and(eq(users.phone, phone), isNull(users.deletedAt)))
+          .limit(1);
 
-      if (existingPhone.length > 0) {
-        throw new AppError('Nomor HP sudah terdaftar di sistem', 400);
+        if (existingPhone.length > 0) {
+          throw new AppError('Nomor HP sudah terdaftar di sistem', 400);
+        }
       }
 
       const newUserId = crypto.randomUUID();
       await db.insert(users).values({
         id: newUserId,
         name: validated.name,
-        phone: validated.phone,
+        phone,
         email: null,
         emailVerified: false,
         role: 'tenant',
@@ -51,10 +53,10 @@ export const POST: APIRoute = async (context): Promise<Response> => {
         userId: user.id,
         action: 'Register Merchant',
         details: {
-          phone: validated.phone,
+          phone,
           name: validated.name,
           targetRole: 'tenant',
-          registrationMode: 'phone_direct_active',
+          registrationMode: 'admin_assisted',
         },
       });
 
@@ -62,7 +64,7 @@ export const POST: APIRoute = async (context): Promise<Response> => {
         {
           id: newUserId,
           name: validated.name,
-          phone: validated.phone,
+          phone,
           status: 'active',
         },
         200,

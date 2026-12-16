@@ -9,7 +9,7 @@
   } from '@/lib/validators/phone';
   import {
     registerStaffByEmail,
-    registerTenantByPhone,
+    registerAssistedTenant,
     type CreatedTenantSummary,
   } from './userAddModal.helpers';
 
@@ -35,7 +35,7 @@
   let isSubmitting = false;
   let createdTenant: CreatedTenantSummary | null = null;
 
-  $: phoneValidation = validatePhoneInput(newPhone);
+  $: phoneValidation = newPhone.trim() ? validatePhoneInput(newPhone) : { valid: true };
   $: phoneError =
     phoneTouched && !phoneValidation.valid ? phoneValidation.error : '';
 
@@ -71,7 +71,7 @@
 
       isSubmitting = true;
       try {
-        const res = await registerTenantByPhone({ name: newName, phone: newPhone });
+        const res = await registerAssistedTenant({ name: newName, phone: newPhone });
         if (res.ok && res.data) {
           toast.success(res.message);
           createdTenant = res.data;
@@ -136,7 +136,7 @@
           {#if createdTenant}
             Akun pemilik usaha langsung aktif. Anda dapat langsung mendaftarkan tokonya.
           {:else if isTenantRegistration}
-            Daftarkan akun pemilik usaha menggunakan nomor HP tanpa email. Akun langsung aktif.
+            Masukkan nama pemilik usaha untuk langsung membuatkan toko.
           {:else}
             Kirimkan link undangan registrasi ke email calon {roleLabel.toLowerCase()} baru untuk aktivasi akun.
           {/if}
@@ -153,7 +153,7 @@
           <span>Akun Merchant Langsung Aktif</span>
         </div>
         <p class="text-xs text-main leading-relaxed">
-          Pemilik usaha <strong>{createdTenant.name}</strong> ({createdTenant.phone})
+          Pemilik usaha <strong>{createdTenant.name}</strong>{#if createdTenant.phone} ({createdTenant.phone}){/if}
           sudah aktif dan siap untuk dibuatkan toko UMKM.
         </p>
       </div>
@@ -188,22 +188,21 @@
           id="inv_phone"
           type="tel"
           inputmode="numeric"
-          label="Nomor HP Pemilik Usaha"
+          label="Nomor HP Pemilik Usaha (Opsional)"
           autocomplete="tel"
           bind:value={newPhone}
           on:input={() => (phoneTouched = true)}
           disabled={isSubmitting}
-          required
           minlength={PHONE_MIN_LENGTH}
           maxlength={PHONE_MAX_LENGTH}
           error={phoneError}
-          helper={`Wajib ${PHONE_MIN_LENGTH}–${PHONE_MAX_LENGTH} digit angka (contoh: 081234567890). Tidak boleh huruf, spasi, atau simbol.`}
+          helper={`Jika diisi, gunakan ${PHONE_MIN_LENGTH}–${PHONE_MAX_LENGTH} digit angka. Tidak ada kode verifikasi.`}
           placeholder="081234567890"
           size="md"
         />
 
         <div class="bg-nested border border-light rounded-xl p-3.5 text-xs text-main leading-relaxed font-sans">
-          Akun merchant akan <strong>langsung aktif</strong> tanpa email dan tanpa menunggu verifikasi kata sandi. Email dapat ditambahkan nanti jika pemilik atau keluarga membutuhkan akses login mandiri.
+          Admin dapat langsung membuat toko tanpa verifikasi email atau nomor HP pemilik. Tambahkan dan verifikasi email jika pemilik atau keluarga membutuhkan akses login mandiri.
         </div>
       {:else}
         <Input

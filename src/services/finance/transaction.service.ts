@@ -236,7 +236,7 @@ export class TransactionService {
       return { status: 'not_found', message: 'Transaction not found' };
     }
 
-    if (transaction.status === 'success') {
+    if (transaction.status === 'success' || transaction.status === 'refunded') {
       return { status: 'ignored', message: 'Already processed' };
     }
 
@@ -252,7 +252,11 @@ export class TransactionService {
         status: newStatus,
         paymentGatewayRef: payload.id,
         paymentChannel: payload.payment_channel || payload.payment_method || 'xendit',
-      }).where(and(eq(transactions.id, transaction.id), ne(transactions.status, 'success'))).returning();
+      }).where(and(
+        eq(transactions.id, transaction.id),
+        ne(transactions.status, 'success'),
+        ne(transactions.status, 'refunded')
+      )).returning();
 
       if (!claimedTransaction) return false;
       if (isPaid) await fulfillPaidTransaction(claimedTransaction, tx);

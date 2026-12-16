@@ -1,4 +1,4 @@
-import { getEffectiveWhatsAppNumber, generateWhatsAppLink } from '@/lib/whatsapp';
+import { getEffectiveWhatsAppNumber, generateWhatsAppLink, isValidWhatsAppNumber } from '@/lib/whatsapp';
 
 export interface MapBranchItem {
   id: string;
@@ -37,7 +37,10 @@ export const DEFAULT_BRANCHES: MapBranchItem[] = [
   },
 ];
 
-export function buildWhatsAppHelpLink(waNumber?: string, message: string = 'Halo admin, saya ingin bertanya tentang rute dan jam operasional toko.'): string {
+export function buildWhatsAppHelpLink(waNumber?: string, message: string = 'Halo admin, saya ingin bertanya tentang rute dan jam operasional toko.', isLiveStorefront?: boolean): string {
+  if (isLiveStorefront && (!waNumber || !isValidWhatsAppNumber(waNumber))) {
+    return '#';
+  }
   const clean = getEffectiveWhatsAppNumber(waNumber);
   return generateWhatsAppLink(clean, message);
 }

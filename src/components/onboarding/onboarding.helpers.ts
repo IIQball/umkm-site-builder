@@ -42,7 +42,8 @@ export function validateStoreInfo(data: StoreInfoValidationInput): {
     isValid = false;
   }
 
-  if (!data.waNumber || !/^628[0-9]{7,12}$/.test(data.waNumber.trim())) {
+  const trimmedWa = data.waNumber?.trim() || '';
+  if (trimmedWa && !/^628[0-9]{7,12}$/.test(trimmedWa)) {
     errors.waNumber = 'Nomor WhatsApp tidak valid. Gunakan format 628...';
     isValid = false;
   }
@@ -57,27 +58,6 @@ export function validateStoreInfo(data: StoreInfoValidationInput): {
       errors.googleMapsUrl = 'URL Google Maps tidak valid';
       isValid = false;
     }
-  }
-
-  if (!data.regionData.district) {
-    errors.district = 'Pilih kecamatan';
-    isValid = false;
-  }
-  if (!data.regionData.subDistrict) {
-    errors.subDistrict = 'Pilih kelurahan / desa';
-    isValid = false;
-  }
-  if (!data.regionData.hamlet?.trim()) {
-    errors.hamlet = 'Dusun / lingkungan wajib diisi';
-    isValid = false;
-  }
-  if (!data.regionData.street?.trim()) {
-    errors.street = 'Detail jalan & RT/RW wajib diisi';
-    isValid = false;
-  }
-  if (!data.address || data.address.trim().length < 5) {
-    errors.address = 'Alamat toko wajib diisi lengkap';
-    isValid = false;
   }
 
   return { isValid, errors };

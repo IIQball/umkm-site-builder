@@ -7,9 +7,13 @@
   export let item: TestimonialItem;
   export let index: number;
   export let totalItems: number;
+  export let activePreset: string = 'masonry_grid';
   export let onFieldChange: (field: keyof TestimonialItem, value: any) => void;
   export let onMove: (direction: 'up' | 'down') => void;
   export let onRemove: () => void;
+
+  $: supportsPlatform = activePreset === 'social_post_cards' || activePreset === 'chat_bubble_flow';
+  $: supportsComments = activePreset === 'social_post_cards';
 
   let newCommentAuthor = '';
   let newCommentText = '';
@@ -126,8 +130,8 @@
         id={`testi-comment-${index}`}
         value={item.comment ?? ''}
         on:input={(e) => onFieldChange('comment', e.currentTarget.value)}
-        rows="2"
-        class="w-full px-2.5 py-1.5 bg-base-100 border border-base-300 rounded text-xs text-base-content focus:outline-none focus:border-primary resize-y"
+        rows="3"
+        class="w-full px-2.5 py-2 bg-base-100 border border-base-300 rounded text-xs text-base-content focus:outline-none focus:border-primary resize-y min-h-[84px] leading-relaxed"
         placeholder="Isi ulasan pelanggan..."
       ></textarea>
     </div>
@@ -144,6 +148,7 @@
       />
     </div>
 
+    {#if supportsPlatform}
     <div class="space-y-1">
       <label for={`testi-platform-${index}`} class="block font-semibold text-2xs text-base-content/70">Platform Ulasan</label>
       <input
@@ -155,6 +160,7 @@
         placeholder="Contoh: WhatsApp / Instagram"
       />
     </div>
+    {/if}
 
     <!-- Verified Badge Controls -->
     <div class="p-2 bg-base-100/70 border border-base-300/80 rounded-lg space-y-1.5">
@@ -181,7 +187,8 @@
       {/if}
     </div>
 
-    <!-- Social Post Comments Management -->
+    <!-- Social Post Comments Management (only on layouts rendering replies) -->
+    {#if supportsComments}
     <div class="p-3 bg-base-100/80 border border-base-300 rounded-xl space-y-3">
       <div class="flex items-center justify-between">
         <span class="font-bold text-xs text-base-content">
@@ -228,7 +235,7 @@
           <textarea
             bind:value={newCommentText}
             placeholder="Tulis balasan atau komentar..."
-            rows="2"
+            rows="3"
             class="w-full px-2.5 py-1.5 bg-base-200/60 border border-base-300 rounded-lg text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary resize-none"
             on:keydown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -251,11 +258,13 @@
         </Button>
       </div>
     </div>
+    {/if}
 
-    <!-- Media Upload (Avatar & Video Ulasan) -->
+    <!-- Media Upload (Avatar; video only if preset supports it) -->
     <TestimonialItemMediaUpload
       avatar={item.avatar || ''}
       videoUrl={item.videoUrl || ''}
+      showVideo={false}
       onAvatarChange={(url: string) => onFieldChange('avatar', url)}
       onVideoChange={(url: string) => onFieldChange('videoUrl', url)}
     />

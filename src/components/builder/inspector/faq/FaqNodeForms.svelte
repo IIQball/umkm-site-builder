@@ -107,7 +107,7 @@
       <label class="font-semibold text-xs text-base-content" for="faq-header-sub">Deskripsi Subjudul</label>
       <textarea
         id="faq-header-sub"
-        rows="2"
+        rows="3"
         value={subtitle}
         on:input={(e) => onPropChange('subtitle', e.currentTarget.value)}
         class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs"
@@ -138,7 +138,7 @@
       <label class="font-semibold text-xs text-base-content" for="faq-cs-desc">Deskripsi CS</label>
       <textarea
         id="faq-cs-desc"
-        rows="2"
+        rows="3"
         value={(section.props?.csDesc as string) || 'Tim customer service kami siap membalas pesan dan membantu konsultasi produk Anda.'}
         on:input={(e) => onPropChange('csDesc', e.currentTarget.value)}
         class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs"

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown, Sparkles } from 'lucide-svelte'
+  import { ChevronDown, Sparkles, ArrowRight } from 'lucide-svelte'
   import {
     type NavUser,
     getRoleConfig,
@@ -103,7 +103,7 @@
             <span class="material-symbols-outlined text-base">dashboard</span>
             <span class="truncate">Dashboard</span>
           </div>
-          <span class="text-xs text-muted dark:text-muted">&rarr;</span>
+          <ArrowRight size={14} class="text-muted shrink-0" />
         </a>
         <a
           href={settingsHref}
@@ -114,7 +114,7 @@
             <span class="material-symbols-outlined text-base">manage_accounts</span>
             <span class="truncate">Pengaturan Akun</span>
           </div>
-          <span class="text-xs text-muted dark:text-muted">&rarr;</span>
+          <ArrowRight size={14} class="text-muted shrink-0" />
         </a>
         <button
           type="button"
@@ -153,7 +153,7 @@
               class="px-3 py-2 rounded-xl body-sm font-medium text-secondary hover:text-main dark:text-secondary dark:hover:text-main hover:bg-nested/80 dark:hover:bg-white/10 transition-colors flex items-center justify-between"
             >
               <span>{item.label}</span>
-              <span class="text-xs text-muted dark:text-muted">&rarr;</span>
+              <ArrowRight size={13} class="text-muted shrink-0" />
             </a>
           {/each}
         </div>
@@ -182,7 +182,7 @@
               class="px-3 py-2 rounded-xl body-sm font-medium text-secondary hover:text-main dark:text-secondary dark:hover:text-main hover:bg-nested/80 dark:hover:bg-white/10 transition-colors flex items-center justify-between"
             >
               <span>{item.label}</span>
-              <span class="text-xs text-muted dark:text-muted">&rarr;</span>
+              <ArrowRight size={13} class="text-muted shrink-0" />
             </a>
           {/each}
         </div>
@@ -215,18 +215,18 @@
             on:click={onClose}
             class="px-4 py-2 rounded-full bg-main text-canvas dark:bg-white dark:text-canvas label-caps font-bold tracking-wider shadow-sm transition-all flex items-center gap-1.5"
           >
-            <span>Dashboard</span>
-            <span>&rarr;</span>
-          </a>
-        </div>
-      {:else}
-        <a
-          href="/auth/login?mode=register"
-          on:click={onClose}
-          class="px-4 py-2 rounded-full bg-orange hover:bg-orange-dark text-white label-caps font-bold tracking-wider shadow-sm transition-all flex items-center gap-1.5"
-        >
-          <span>Daftar Gratis</span>
-          <span>&rarr;</span>
+          <span>Dashboard</span>
+          <ArrowRight size={14} />
+        </a>
+      </div>
+    {:else}
+      <a
+        href="/auth/login?mode=register"
+        on:click={onClose}
+        class="px-4 py-2 rounded-full bg-orange hover:bg-orange-dark text-white label-caps font-bold tracking-wider shadow-sm transition-all flex items-center gap-1.5"
+      >
+        <span>Daftar Gratis</span>
+        <ArrowRight size={14} />
         </a>
       {/if}
     </div>

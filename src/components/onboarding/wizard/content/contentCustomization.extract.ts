@@ -75,7 +75,7 @@ export function extractContentCustomizationFromStore(
       },
     },
     header: {
-      logoText: (headerSec?.logoText as string) || storeName || fallback.header.logoText,
+      logoText: (headerSec?.logoText && headerSec.logoText !== 'Toko UMKM' ? String(headerSec.logoText) : '') || storeName || fallback.header.logoText,
       logoImageUrl: (headerSec?.logoImageUrl as string) || (footerSec?.logoImageUrl as string) || fallback.header.logoImageUrl || '',
       announcementText: (headerSec?.announcementText as string) || (headerSec?.promoTitle as string) || fallback.header.announcementText,
     },
@@ -131,6 +131,7 @@ export function extractContentCustomizationFromStore(
       tagline: (footerSec?.tagline as string) || (footerSec?.description as string) || fallback.footer.tagline,
       storeHours: (footerSec?.storeHours as string) || fallback.footer.storeHours,
       address: storeAddress || (footerSec?.address as string) || fallback.footer.address,
+      whatsappNumber: (footerSec?.whatsappNumber as string) || '',
       copyrightText: (footerSec?.copyrightText as string) || fallback.footer.copyrightText,
     },
   };

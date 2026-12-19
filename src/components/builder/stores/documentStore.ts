@@ -267,7 +267,6 @@ export function createDocumentStore() {
     setActiveMargin: (m: '16px' | '24px' | '32px' | '48px') => canvasStore.setActiveMargin(m),
     setCanvasMargin: (m: '16px' | '24px' | '32px' | '48px') => canvasStore.setCanvasMargin(m),
     toggleColumnGrid: () => canvasStore.toggleColumnGrid(),
-    togglePixelGrid: () => canvasStore.togglePixelGrid(),
     togglePreviewTheme: () => canvasStore.togglePreviewTheme(),
     setPreviewTheme: (theme: 'light' | 'dark') => canvasStore.setPreviewTheme(theme),
     toggleLeftSidebar: () => canvasStore.toggleLeftSidebar(),

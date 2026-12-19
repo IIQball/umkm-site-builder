@@ -1,10 +1,27 @@
 <script lang="ts">
+  import { validateSafeExternalUrl } from '@/lib/utils/text';
+
   export let markerTitle: string = '';
   export let address: string = '';
   export let googleMapsUrl: string = '';
   export let storeHours: string = '';
   export let facilities: string = '';
+  export let showStoreHours: boolean = true;
+  export let showFacilities: boolean = true;
   export let onPropChange: (prop: string, val: unknown) => void;
+
+  let urlError = '';
+
+  function handleMapsUrlBlur(e: Event) {
+    const raw = (e.currentTarget as HTMLInputElement).value;
+    const check = validateSafeExternalUrl(raw);
+    if (!check.ok) {
+      urlError = check.error || 'Tautan tidak aman.';
+      return;
+    }
+    urlError = '';
+    if (check.normalized !== raw) onPropChange('googleMapsUrl', check.normalized);
+  }
 </script>
 
 <div class="space-y-3 text-left">
@@ -37,11 +54,19 @@
       id="maps-info-url"
       type="text"
       value={googleMapsUrl}
-      on:input={(e) => onPropChange('googleMapsUrl', e.currentTarget.value)}
+      on:input={(e) => {
+        urlError = '';
+        onPropChange('googleMapsUrl', e.currentTarget.value);
+      }}
+      on:blur={handleMapsUrlBlur}
       placeholder="https://maps.google.com/?q=..."
-      class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs font-mono"
+      class={`w-full px-3 py-1.5 bg-base-200/50 border rounded-lg text-xs font-mono ${urlError ? 'border-error' : 'border-base-300'}`}
     />
+    {#if urlError}
+      <p class="text-2xs text-error mt-1">{urlError}</p>
+    {/if}
   </div>
+  {#if showStoreHours}
   <div>
     <label for="maps-store-hours" class="block text-xs font-semibold text-base-content/70 mb-1">Jam Operasional</label>
     <input
@@ -53,6 +78,8 @@
       class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs"
     />
   </div>
+  {/if}
+  {#if showFacilities}
   <div>
     <label for="maps-facilities" class="block text-xs font-semibold text-base-content/70 mb-1">Fasilitas Gerai</label>
     <input
@@ -64,4 +91,5 @@
       class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs"
     />
   </div>
+  {/if}
 </div>

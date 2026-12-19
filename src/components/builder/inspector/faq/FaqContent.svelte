@@ -4,6 +4,7 @@
   import type { FAQItem } from '@/types';
   import { Button } from '@/components/ui';
   import { makeHandlePropChange } from '../content.helpers';
+  import { MAX_TITLE_WORDS, MAX_DESCRIPTION_WORDS, countWords, clampWords } from '@/lib/utils/text';
   import { DEFAULT_FAQS } from '../../sections/faq/faq.helpers';
   import { getEffectiveFaqElementOrder } from '../../sections/faq/faqLayout.helpers';
   import FaqItemCard from './FaqItemCard.svelte';
@@ -116,14 +117,17 @@
 
     {#if elementOrder.includes('title')}
       <div>
-        <label for="faq-title" class="block font-semibold text-xs text-base-content/80 mb-1">
-          Judul Utama FAQ (H2)
-        </label>
+        <div class="flex items-center justify-between mb-1">
+          <label for="faq-title" class="block font-semibold text-xs text-base-content/80">
+            Judul Utama FAQ (H2)
+          </label>
+          <span class="text-2xs font-mono text-base-content/50">{countWords(title)}/{MAX_TITLE_WORDS} kata</span>
+        </div>
         <input
           id="faq-title"
           type="text"
           value={title}
-          on:input={(e) => handlePropChange('title', e.currentTarget.value)}
+          on:input={(e) => handlePropChange('title', clampWords(e.currentTarget.value, MAX_TITLE_WORDS))}
           class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-md text-base-content text-xs font-bold placeholder-base-content/40 focus:outline-none focus:border-primary"
           placeholder="Pertanyaan yang Sering Diajukan"
         />
@@ -132,15 +136,18 @@
 
     {#if elementOrder.includes('subtitle')}
       <div>
-        <label for="faq-subtitle" class="block font-semibold text-xs text-base-content/80 mb-1">
-          Deskripsi Subjudul
-        </label>
+        <div class="flex items-center justify-between mb-1">
+          <label for="faq-subtitle" class="block font-semibold text-xs text-base-content/80">
+            Deskripsi Subjudul
+          </label>
+          <span class="text-2xs font-mono text-base-content/50">{countWords(subtitle)}/{MAX_DESCRIPTION_WORDS} kata</span>
+        </div>
         <textarea
           id="faq-subtitle"
           value={subtitle}
-          on:input={(e) => handlePropChange('subtitle', e.currentTarget.value)}
-          rows="2"
-          class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-md text-base-content text-xs placeholder-base-content/40 focus:outline-none focus:border-primary resize-y"
+          on:input={(e) => handlePropChange('subtitle', clampWords(e.currentTarget.value, MAX_DESCRIPTION_WORDS))}
+          rows="3"
+          class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-md text-base-content text-xs placeholder-base-content/40 focus:outline-none focus:border-primary resize-y leading-relaxed"
           placeholder="Temukan solusi cepat dan informasi penting seputar layanan serta produk kami."
         ></textarea>
       </div>

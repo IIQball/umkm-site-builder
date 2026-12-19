@@ -8,10 +8,32 @@
   import MapsHeaderNodeForm from './MapsHeaderNodeForm.svelte';
   import MapsInfoCardNodeForm from './MapsInfoCardNodeForm.svelte';
   import { maxStoreBranchesStore } from '../../stores/editorStore';
+  import { validateSafeExternalUrl } from '@/lib/utils/text';
 
   export let section: TemplateSection;
   export let nodeId: string | null = null;
   export let onPropChange: (prop: string, val: unknown) => void;
+
+  let mapsUrlError = '';
+  function handleMapsUrlBlur(e: Event) {
+    const raw = (e.currentTarget as HTMLInputElement).value;
+    if (!raw.trim()) {
+      mapsUrlError = '';
+      return;
+    }
+    // Allow plain address search when not starting with URL scheme or domain
+    if (!/^(https?:|javascript:|data:|vbscript:|file:)/i.test(raw.trim()) && !raw.includes('.')) {
+      mapsUrlError = '';
+      return;
+    }
+    const res = validateSafeExternalUrl(raw);
+    if (!res.ok) {
+      mapsUrlError = res.error || 'Tautan tidak aman.';
+      return;
+    }
+    mapsUrlError = '';
+    if (res.normalized !== raw) onPropChange('googleMapsUrl', res.normalized);
+  }
 
   $: maxBranches = $maxStoreBranchesStore || 5;
   $: props = section.props || {};
@@ -38,6 +60,9 @@
   $: directionsParking = (props.directionsParking as string) || '';
   $: branchMode = ((props.branchMode as string) || (section.layoutPreset === 'multi_branch_tabs' ? 'multi' : 'single')) as 'single' | 'multi';
 
+  $: preset = (section.layoutPreset || props.layoutPreset || 'fullwidth_map') as string;
+  $: showStoreHoursInCard = preset === 'split_map_info' || preset === 'card_overlay_bottom';
+  $: showFacilitiesInCard = preset === 'split_map_info' || preset === 'floating_address_card';
   $: isHeaderSlot = nodeId === 'maps_header' || nodeId === 'badge' || nodeId === 'title' || nodeId === 'subtitle';
 </script>
 
@@ -89,6 +114,8 @@
       {googleMapsUrl}
       {storeHours}
       {facilities}
+      showStoreHours={showStoreHoursInCard}
+      showFacilities={showFacilitiesInCard}
       {onPropChange}
     />
 
@@ -137,22 +164,22 @@
         <label for="maps-landmark" class="block text-xs font-semibold text-base-content/70 mb-1">Patokan Terdekat (Landmark)</label>
         <textarea
           id="maps-landmark"
-          rows="2"
+          rows="3"
           value={directionsLandmark}
           on:input={(e) => onPropChange('directionsLandmark', e.currentTarget.value)}
           placeholder="100 meter ke arah timur dari bundaran kota..."
-          class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y"
+          class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y min-h-[84px] leading-relaxed"
         ></textarea>
       </div>
       <div>
         <label for="maps-parking" class="block text-xs font-semibold text-base-content/70 mb-1">Keterangan Parkir Kendaraan</label>
         <textarea
           id="maps-parking"
-          rows="2"
+          rows="3"
           value={directionsParking}
           on:input={(e) => onPropChange('directionsParking', e.currentTarget.value)}
           placeholder="Lahan parkir aman memuat mobil dan motor..."
-          class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y"
+          class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y min-h-[84px] leading-relaxed"
         ></textarea>
       </div>
     </div>
@@ -186,10 +213,14 @@
           id="maps-direct-url"
           type="text"
           value={googleMapsUrl}
-          on:input={(e) => onPropChange('googleMapsUrl', e.currentTarget.value)}
+          on:input={(e) => { mapsUrlError = ''; onPropChange('googleMapsUrl', e.currentTarget.value); }}
+          on:blur={handleMapsUrlBlur}
           placeholder="https://maps.google.com/?q=..."
-          class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs font-mono"
+          class="w-full px-3 py-1.5 bg-base-200/50 border rounded-lg text-xs font-mono {mapsUrlError ? 'border-error' : 'border-base-300'}"
         />
+        {#if mapsUrlError}
+          <span class="block text-2xs text-error mt-0.5">{mapsUrlError}</span>
+        {/if}
       </div>
     </div>
 
@@ -203,10 +234,14 @@
           id="maps-embed-url"
           type="text"
           value={googleMapsUrl || address}
-          on:input={(e) => onPropChange('googleMapsUrl', e.currentTarget.value)}
+          on:input={(e) => { mapsUrlError = ''; onPropChange('googleMapsUrl', e.currentTarget.value); }}
+          on:blur={handleMapsUrlBlur}
           placeholder="https://maps.google.com/maps?q=... atau nama jalan"
-          class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs font-mono"
+          class="w-full px-3 py-1.5 bg-base-200/50 border rounded-lg text-xs font-mono {mapsUrlError ? 'border-error' : 'border-base-300'}"
         />
+        {#if mapsUrlError}
+          <span class="block text-2xs text-error mt-0.5">{mapsUrlError}</span>
+        {/if}
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>

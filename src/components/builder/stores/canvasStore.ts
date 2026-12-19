@@ -54,9 +54,6 @@ export function createCanvasStore() {
       });
     },
 
-    togglePixelGrid() {
-      update((state) => ({ ...state, showPixelGrid: !state.showPixelGrid }));
-    },
 
     setActiveMargin(activeMargin: '16px' | '24px' | '32px' | '48px') {
       update((state) => ({ ...state, activeMargin, canvasMargin: activeMargin }));

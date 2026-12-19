@@ -2,12 +2,28 @@
   import { Button, Badge } from '@/components/ui';
   import type { MapBranchItem } from '../../sections/maps/maps.helpers';
   import { maxStoreBranchesStore } from '../../stores/editorStore';
+  import { validateSafeExternalUrl } from '@/lib/utils/text';
 
   export let branches: MapBranchItem[] = [];
   export let maxBranches: number = 5;
   export let onPropChange: (prop: string, val: unknown) => void;
 
   $: effectiveMaxBranches = maxBranches || $maxStoreBranchesStore || 5;
+
+  let branchUrlErrors: Record<number, string> = {};
+  function handleBranchUrlBlur(idx: number, raw: string) {
+    if (!raw.trim()) {
+      branchUrlErrors = { ...branchUrlErrors, [idx]: '' };
+      return;
+    }
+    const res = validateSafeExternalUrl(raw);
+    if (!res.ok) {
+      branchUrlErrors = { ...branchUrlErrors, [idx]: res.error || 'Tautan tidak aman.' };
+      return;
+    }
+    branchUrlErrors = { ...branchUrlErrors, [idx]: '' };
+    if (res.normalized !== raw) updateBranchField(idx, 'googleMapsUrl', res.normalized);
+  }
 
   function updateBranchField(idx: number, field: keyof MapBranchItem, value: string) {
     const updated = branches.map((item, i) => (i === idx ? { ...item, [field]: value } : item));
@@ -97,10 +113,14 @@
           id={`branch-maps-url-${idx}`}
           type="text"
           value={branch.googleMapsUrl || ''}
-          on:input={(e) => updateBranchField(idx, 'googleMapsUrl', e.currentTarget.value)}
+          on:input={(e) => { branchUrlErrors = { ...branchUrlErrors, [idx]: '' }; updateBranchField(idx, 'googleMapsUrl', e.currentTarget.value); }}
+          on:blur={(e) => handleBranchUrlBlur(idx, e.currentTarget.value)}
           placeholder="https://maps.google.com/?q=..."
-          class="w-full px-2 py-1 bg-base-100 border border-base-300 rounded text-xs font-mono"
+          class="w-full px-2 py-1 bg-base-100 border rounded text-xs font-mono {branchUrlErrors[idx] ? 'border-error' : 'border-base-300'}"
         />
+        {#if branchUrlErrors[idx]}
+          <span class="block text-2xs text-error mt-0.5">{branchUrlErrors[idx]}</span>
+        {/if}
       </div>
     </div>
   {/each}

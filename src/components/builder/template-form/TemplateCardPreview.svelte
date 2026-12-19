@@ -99,7 +99,7 @@
         <span class="w-4 h-4 rounded-full bg-success/10 text-success flex items-center justify-center flex-shrink-0">
           <Check size={10} />
         </span>
-        <span>Overlay Panduan Kolom Grid & Pixel Grid</span>
+        <span>Overlay Panduan Kolom Grid</span>
       </li>
       <li class="flex items-center gap-2">
         <span class="w-4 h-4 rounded-full bg-success/10 text-success flex items-center justify-center flex-shrink-0">

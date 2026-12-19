@@ -12,7 +12,7 @@
   import { editorStore, canvasStore } from '../stores/editorStore';
   import SubmitReviewModal from './SubmitReviewModal.svelte';
   import TopBarViewportControls from './TopBarViewportControls.svelte';
-  import { Badge, Button } from '@/components/ui';
+  import { Badge, Button, Modal } from '@/components/ui';
 
   export let templateId: string = '';
   export let templateName: string = 'Template';
@@ -33,6 +33,7 @@
   export let onSubmit: (revisionNotes?: string) => Promise<boolean | void> = async () => {};
 
   let isSubmitModalOpen = false;
+  let isRejectionModalOpen = false;
   let isEditingName = false;
   let nameInputValue = templateName;
 
@@ -102,9 +103,23 @@
       </Button>
     {/if}
 
-    <Badge variant={badge.variant} size="sm" className="hidden sm:inline-flex capitalize">
-      {badge.label}
-    </Badge>
+    {#if status === 'rejected'}
+      <button
+        type="button"
+        on:click={() => (isRejectionModalOpen = true)}
+        class="inline-flex cursor-pointer hover:opacity-85 active:scale-95 transition-all rounded-full focus:outline-none focus:ring-2 focus:ring-error/40"
+        title="Klik untuk melihat alasan penolakan"
+        aria-label="Lihat alasan penolakan template"
+      >
+        <Badge variant={badge.variant} size="sm" className="capitalize">
+          {badge.label}
+        </Badge>
+      </button>
+    {:else}
+      <Badge variant={badge.variant} size="sm" className="hidden sm:inline-flex capitalize">
+        {badge.label}
+      </Badge>
+    {/if}
   </div>
 
   <!-- Center: Viewport Controls & Grid Guides -->
@@ -201,4 +216,32 @@
     return res;
   }}
 />
+
+<Modal
+  bind:open={isRejectionModalOpen}
+  title="Alasan Penolakan Template"
+  description="Perbaiki catatan berikut lalu ajukan ulang untuk ditinjau admin."
+  size="md"
+  on:close={() => (isRejectionModalOpen = false)}
+>
+  <div class="p-4 rounded-xl bg-error/10 border border-error/25 text-sm text-main leading-relaxed whitespace-pre-line">
+    {rejectionReason?.trim() || 'Desain atau konfigurasi template memerlukan penyesuaian. Silakan periksa kembali dan ajukan ulang.'}
+  </div>
+  <svelte:fragment slot="footer">
+    <Button variant="secondary" size="sm" on:click={() => (isRejectionModalOpen = false)}>
+      Tutup
+    </Button>
+    <Button
+      variant="dark"
+      size="sm"
+      on:click={() => {
+        isRejectionModalOpen = false;
+        isSubmitModalOpen = true;
+      }}
+    >
+      <Send size={13} />
+      <span>Ajukan Ulang</span>
+    </Button>
+  </svelte:fragment>
+</Modal>
 

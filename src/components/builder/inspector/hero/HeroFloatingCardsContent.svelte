@@ -46,7 +46,7 @@
             type="text"
             value={card.title}
             on:input={(e) => updateCard(i, 'title', e.currentTarget.value)}
-            class="input input-bordered input-sm min-h-[38px] h-9.5 text-xs rounded-xl w-full"
+            class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all min-h-[38px] h-9.5 text-xs rounded-xl w-full"
             placeholder="Judul Keunggulan"
           />
         </div>
@@ -60,7 +60,7 @@
             type="text"
             value={card.desc}
             on:input={(e) => updateCard(i, 'desc', e.currentTarget.value)}
-            class="input input-bordered input-sm min-h-[38px] h-9.5 text-xs rounded-xl w-full"
+            class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all min-h-[38px] h-9.5 text-xs rounded-xl w-full"
             placeholder="Deskripsi Singkat"
           />
         </div>

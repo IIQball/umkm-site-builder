@@ -13,6 +13,7 @@
   import { onMount } from 'svelte';
   import { Monitor, Tablet, Smartphone, Layout, Moon, Sun } from 'lucide-svelte';
   import type { TemplateConfig } from '@/schemas';
+  import type { ProductItem } from '@/types';
   import StorefrontDynamicPage from '@/components/storefront/StorefrontDynamicPage.svelte';
   import { buildCanvasCssVars } from '@/components/builder/canvas/canvasCss.helpers';
 
@@ -30,10 +31,13 @@
     branches?: any[];
   };
   export let categories: Array<{ id: string; name: string }> = [];
+  export let products: ProductItem[] = [];
+  export let isLiveStorefront: boolean = false;
   export let subdomain: string = '';
   export let mainDomain: string = 'localhost:4321';
   export let canvasCssVars: string = '';
   export let isDarkPreview: boolean = false;
+  export let containerClass: string = 'h-[720px]';
 
   type ViewMode = 'desktop' | 'tablet' | 'mobile';
   export let previewViewMode: ViewMode = 'desktop';
@@ -77,7 +81,7 @@
   });
 </script>
 
-<div class="bg-card rounded-2xl border border-light shadow-md overflow-hidden flex flex-col h-[540px]">
+<div class="bg-card rounded-2xl border border-light shadow-md overflow-hidden flex flex-col {containerClass}">
   <!-- Mockup Browser Top Bar -->
   <div class="h-10 px-4 bg-nested border-b border-light flex items-center justify-between gap-2 shrink-0">
     <div class="flex items-center gap-1.5 shrink-0">
@@ -147,11 +151,11 @@
             <StorefrontDynamicPage
               config={finalMergedConfig}
               store={activeStoreData}
-              products={[]}
+              {products}
               categories={categories.map((c) => ({ id: c.id, name: c.name, slug: c.id }))}
               isOpen={true}
               viewModeOverride={previewViewMode}
-              isLiveStorefront={false}
+              {isLiveStorefront}
             />
           </div>
         </div>

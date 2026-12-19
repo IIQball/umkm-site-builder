@@ -12,12 +12,13 @@
 -->
 <script lang="ts">
   import ImageUpload from '@/components/ui/ImageUpload.svelte';
+  import HeroCtaLinkSelect from '@/components/builder/inspector/hero/HeroCtaLinkSelect.svelte';
   import {
     supportsHeroBadge,
     supportsHeroCta,
     supportsHeroImage,
   } from '@/components/builder/sections/hero/heroLayout.helpers';
-  import { HERO_IMAGE_PRESETS } from './contentCustomization.helpers';
+  import { HERO_IMAGE_PRESETS, MAX_TITLE_WORDS, MAX_DESCRIPTION_WORDS, countWords, clampWords } from './contentCustomization.helpers';
   import type { StoreContentCustomization } from '../../onboarding.types';
 
   export let customization: StoreContentCustomization;
@@ -55,14 +56,20 @@
 
   <!-- Judul Hero (Selalu Ada) -->
   <div>
-    <label for="hero-title-input" class="block text-xs font-bold text-main font-heading mb-1.5">
-      Judul Utama Banner Hero
-    </label>
+    <div class="flex items-center justify-between mb-1.5">
+      <label for="hero-title-input" class="block text-xs font-bold text-main font-heading">
+        Judul Utama Banner Hero
+      </label>
+      <span class="text-2xs font-mono text-muted">{countWords(customization.hero.title)}/{MAX_TITLE_WORDS} kata</span>
+    </div>
     <input
       id="hero-title-input"
       type="text"
-      bind:value={customization.hero.title}
-      on:input={() => onUpdate?.()}
+      value={customization.hero.title}
+      on:input={(e) => {
+        customization.hero.title = clampWords(e.currentTarget.value, MAX_TITLE_WORDS);
+        onUpdate?.();
+      }}
       placeholder="Nama toko atau slogan utama"
       class="w-full bg-card text-main border border-light rounded-xl px-3 py-2 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all font-semibold"
     />
@@ -70,32 +77,49 @@
 
   <!-- Subjudul / Deskripsi Hero (Selalu Ada) -->
   <div>
-    <label for="hero-subtitle-input" class="block text-xs font-bold text-main font-heading mb-1.5">
-      Deskripsi & Penjelasan Singkat
-    </label>
+    <div class="flex items-center justify-between mb-1.5">
+      <label for="hero-subtitle-input" class="block text-xs font-bold text-main font-heading">
+        Deskripsi & Penjelasan Singkat
+      </label>
+      <span class="text-2xs font-mono text-muted">{countWords(customization.hero.subtitle)}/{MAX_DESCRIPTION_WORDS} kata</span>
+    </div>
     <textarea
       id="hero-subtitle-input"
-      bind:value={customization.hero.subtitle}
-      on:input={() => onUpdate?.()}
-      rows="2"
+      value={customization.hero.subtitle}
+      on:input={(e) => {
+        customization.hero.subtitle = clampWords(e.currentTarget.value);
+        onUpdate?.();
+      }}
+      rows="4"
       placeholder="Jelaskan produk atau keunggulan toko Anda..."
-      class="w-full bg-card text-main border border-light rounded-xl p-3 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-none leading-relaxed"
+      class="w-full bg-card text-main border border-light rounded-xl p-3 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-y min-h-[96px] leading-relaxed"
     ></textarea>
   </div>
 
-  <!-- Teks Tombol CTA -->
+  <!-- Teks & Link Tombol CTA -->
   {#if hasCta}
-    <div>
-      <label for="hero-cta-input" class="block text-xs font-bold text-main font-heading mb-1.5">
-        Teks Tombol Aksi (CTA)
-      </label>
-      <input
-        id="hero-cta-input"
-        type="text"
-        bind:value={customization.hero.ctaText}
-        on:input={() => onUpdate?.()}
-        placeholder="Contoh: Pesan Sekarang / Hubungi Penjual"
-        class="w-full bg-card text-main border border-light rounded-xl px-3 py-2 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+    <div class="space-y-3">
+      <div>
+        <label for="hero-cta-input" class="block text-xs font-bold text-main font-heading mb-1.5">
+          Teks Tombol Aksi (CTA)
+        </label>
+        <input
+          id="hero-cta-input"
+          type="text"
+          bind:value={customization.hero.ctaText}
+          on:input={() => onUpdate?.()}
+          placeholder="Contoh: Pesan Sekarang / Hubungi Penjual"
+          class="w-full bg-card text-main border border-light rounded-xl px-3 py-2 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+        />
+      </div>
+      <HeroCtaLinkSelect
+        id="hero-cta-link-store"
+        label="Tujuan Tautan Tombol (Link)"
+        value={String(customization.hero.ctaLink || '#produk')}
+        onChange={(val) => {
+          customization.hero.ctaLink = val;
+          onUpdate?.();
+        }}
       />
     </div>
   {/if}

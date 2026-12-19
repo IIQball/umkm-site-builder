@@ -10,6 +10,13 @@
  * bawaan (legacy/fallback) atau untuk re-integrasi masa depan.
  * =============================================================================
  */
+export {
+  MAX_TITLE_WORDS,
+  MAX_DESCRIPTION_WORDS,
+  countWords,
+  clampWords,
+} from '@/lib/utils/text';
+
 export const ICON_CHOICES = [
   { label: 'Keamanan / Garansi', value: 'ShieldCheck' },
   { label: 'Pengiriman Cepat', value: 'Truck' },

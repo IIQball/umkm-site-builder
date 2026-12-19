@@ -1,19 +1,13 @@
 <script lang="ts">
+  import { ArrowRight } from "lucide-svelte";
   import PeriodFilter from "@/components/common/PeriodFilter.svelte";
   import AiDepletedBanner from "@/components/superadmin/ai-monitoring/AiDepletedBanner.svelte";
   import SuperadminKeyMetrics from "./SuperadminKeyMetrics.svelte";
   import SuperadminUserGrowthChart from "./SuperadminUserGrowthChart.svelte";
   import SuperadminRevenueChart from "./SuperadminRevenueChart.svelte";
   import AdminLocationMap from "@/components/admin/AdminLocationMap.svelte";
-  import {
-    calculateCountGrowth,
-    calculateAmountGrowth,
-  } from "./superadminGrowth.helpers";
-  import {
-    computeAvailableYears,
-    filterByPeriod,
-    formatDate,
-  } from "@/lib/utils/format";
+  import { calculateCountGrowth, calculateAmountGrowth } from "./superadminGrowth.helpers";
+  import { computeAvailableYears, filterByPeriod, formatDate } from "@/lib/utils/format";
   import { formatAuditAction } from "@/lib/utils/audit";
   import { Card } from "@/components/ui";
 
@@ -173,8 +167,8 @@
   </div>
 
   <!-- Baris 4: Log Aktivitas Terkini & Quick Actions -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <Card class="lg:col-span-2" padding="md">
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+    <Card class="lg:col-span-2 h-full flex flex-col" padding="md">
       <div class="flex items-center justify-between mb-4">
         <div class="flex items-center gap-2">
           <span class="material-symbols-outlined text-primary text-[20px]"
@@ -184,19 +178,20 @@
         </div>
         <a
           href="/admin/audit-logs"
-          class="text-xs font-bold text-primary hover:underline"
+          class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
         >
-          Lihat Log Aktivitas &rarr;
+          <span>Lihat Log Aktivitas</span>
+          <ArrowRight size={13} />
         </a>
       </div>
 
-      <div class="space-y-4">
+      <div class="space-y-3 flex-1">
         {#if recentActivities.length === 0}
           <p class="text-sm text-secondary italic py-4">
             Belum ada aktivitas terekam.
           </p>
         {:else}
-          {#each recentActivities.slice(0, 3) as log}
+          {#each recentActivities.slice(0, 5) as log}
             <div
               class="flex gap-3 items-start p-2.5 rounded-xl hover:bg-nested/40 transition-colors"
             >

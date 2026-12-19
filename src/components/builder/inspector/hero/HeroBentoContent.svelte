@@ -36,7 +36,7 @@
         type="text"
         value={bentoPromoTitle}
         on:input={(e) => onPropChange('bentoPromoTitle', e.currentTarget.value)}
-        class="input input-bordered input-sm min-h-[38px] h-9.5 text-xs rounded-xl w-full"
+        class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all min-h-[38px] h-9.5 text-xs rounded-xl w-full"
         placeholder="Diskon Pembeli Pertama"
       />
     </div>
@@ -50,7 +50,7 @@
         type="text"
         value={bentoPromoHighlight}
         on:input={(e) => onPropChange('bentoPromoHighlight', e.currentTarget.value)}
-        class="input input-bordered input-sm min-h-[38px] h-9.5 text-xs rounded-xl w-full font-bold"
+        class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all min-h-[38px] h-9.5 text-xs rounded-xl w-full font-bold"
         placeholder="Potongan 25%"
       />
     </div>
@@ -64,7 +64,7 @@
         type="text"
         value={bentoPromoSubtitle}
         on:input={(e) => onPropChange('bentoPromoSubtitle', e.currentTarget.value)}
-        class="input input-bordered input-sm min-h-[38px] h-9.5 text-xs rounded-xl w-full"
+        class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all min-h-[38px] h-9.5 text-xs rounded-xl w-full"
         placeholder="Klaim voucher di WhatsApp sekarang"
       />
     </div>
@@ -77,7 +77,7 @@
         id="bento-text-color"
         value={bentoPromoTextColor || 'auto'}
         on:change={(e) => onPropChange('bentoPromoTextColor', e.currentTarget.value)}
-        class="select select-bordered select-xs w-full"
+        class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all w-full"
       >
         <option value="auto">Otomatis (Kontras Tema)</option>
         <option value="var(--theme-text-primary, #0f172a)">Teks Utama (Tema)</option>
@@ -119,10 +119,10 @@
       </label>
       <textarea
         id="bento-review-text"
-        rows="2"
+        rows="3"
         value={bentoReviewText}
         on:input={(e) => onPropChange('bentoReviewText', e.currentTarget.value)}
-        class="textarea textarea-bordered textarea-xs w-full"
+        class="px-3 py-2.5 min-h-[88px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-y leading-relaxed w-full"
         placeholder="Isi testimoni pembeli"
       ></textarea>
     </div>
@@ -136,7 +136,7 @@
         type="text"
         value={bentoReviewAuthor}
         on:input={(e) => onPropChange('bentoReviewAuthor', e.currentTarget.value)}
-        class="input input-bordered input-sm min-h-[38px] h-9.5 text-xs rounded-xl w-full"
+        class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all min-h-[38px] h-9.5 text-xs rounded-xl w-full"
         placeholder="- Pelanggan Terverifikasi"
       />
     </div>
@@ -162,7 +162,7 @@
         type="text"
         value={bentoFeatureTitle}
         on:input={(e) => onPropChange('bentoFeatureTitle', e.currentTarget.value)}
-        class="input input-bordered input-sm min-h-[38px] h-9.5 text-xs rounded-xl w-full font-semibold"
+        class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all min-h-[38px] h-9.5 text-xs rounded-xl w-full font-semibold"
         placeholder="Kirim Seluruh Indonesia"
       />
     </div>
@@ -176,7 +176,7 @@
         type="text"
         value={bentoFeatureSubtitle}
         on:input={(e) => onPropChange('bentoFeatureSubtitle', e.currentTarget.value)}
-        class="input input-bordered input-sm min-h-[38px] h-9.5 text-xs rounded-xl w-full"
+        class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all min-h-[38px] h-9.5 text-xs rounded-xl w-full"
         placeholder="Packing aman bubble wrap tebal"
       />
     </div>

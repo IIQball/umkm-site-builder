@@ -289,7 +289,7 @@
 
     {#if pagination ? pagination.totalItems > pagination.pageSize : filteredTemplates.length > pageSize}
       <div class="pt-6 flex justify-center">
-        <Pagination bind:currentPage totalItems={pagination ? pagination.totalItems : filteredTemplates.length} pageSize={pagination ? pagination.pageSize : pageSize} />
+        <Pagination bind:currentPage totalItems={pagination ? pagination.totalItems : filteredTemplates.length} pageSize={pagination ? pagination.pageSize : pageSize} autoUpdateUrl={Boolean(pagination)} />
       </div>
     {/if}
   {/if}

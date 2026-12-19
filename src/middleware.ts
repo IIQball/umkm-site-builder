@@ -1,14 +1,7 @@
 import { defineMiddleware } from "astro:middleware";
-import { db, users, stores } from "@/db";
-import { eq, and, isNull } from "drizzle-orm";
 import { InMemoryRateLimiter, extractClientIp } from "@/lib/utils/rate-limiter";
 import { extractSubdomain } from "@/lib/domain";
-import { jsonError } from "@/lib/utils/api-handler";
-import { classifyServerError, registerGlobalRejectionHandler } from "@/lib/utils/error-sanitizer";
 import { errorLog } from "@/lib/utils/logger";
-import { isStoreFullyOnboarded } from "@/services/stores";
-
-registerGlobalRejectionHandler();
 
 // Inisialisasi Rate Limiter untuk API:
 // 1. Read (GET): Longgar untuk memuat data (30 request / menit)
@@ -17,6 +10,48 @@ const apiReadLimiter = new InMemoryRateLimiter(30, 60 * 1000);
 const apiWriteLimiter = new InMemoryRateLimiter(5, 60 * 1000);
 // 3. Subdomain Check: Live availability check saat mengetik (60 request / menit)
 const apiCheckSubdomainLimiter = new InMemoryRateLimiter(60, 60 * 1000);
+
+const ROLE_MAP = [
+  // Superadmin-only: platform settings, master categories, kurasi template, whitelist, user management
+  { prefix: '/admin/settings', roles: ['superadmin'] },
+  { prefix: '/admin/template-categories', roles: ['superadmin'] },
+  { prefix: '/admin/business-categories', roles: ['superadmin'] },
+  { prefix: '/admin/templates', roles: ['superadmin'] },
+  { prefix: '/admin/whitelist', roles: ['superadmin'] },
+  { prefix: '/admin/users', roles: ['superadmin', 'admin'] },
+  { prefix: '/api/admin/settings', roles: ['superadmin'] },
+  { prefix: '/api/admin/template-categories', roles: ['superadmin'] },
+  { prefix: '/api/admin/business-categories', roles: ['superadmin'] },
+  { prefix: '/api/admin/templates', roles: ['superadmin'] },
+  { prefix: '/api/admin/whitelist', roles: ['superadmin'] },
+  { prefix: '/api/admin/users', roles: ['superadmin', 'admin'] },
+
+  // Admin & Superadmin general access
+  { prefix: '/admin', roles: ['admin', 'superadmin'] },
+  { prefix: '/api/admin', roles: ['admin', 'superadmin'] },
+
+  // Superadmin specific prefix
+  { prefix: '/superadmin', roles: ['superadmin'] },
+  { prefix: '/api/superadmin', roles: ['superadmin'] },
+
+  // Role-specific protected routes
+  { prefix: '/dashboard', roles: ['tenant', 'admin', 'superadmin'] },
+  { prefix: '/onboarding', roles: ['tenant', 'admin', 'superadmin'] },
+  { prefix: '/builder', roles: ['designer', 'tenant', 'admin', 'superadmin'] },
+  { prefix: '/designer', roles: ['designer', 'admin', 'superadmin'] },
+  { prefix: '/checkout', roles: ['tenant', 'admin', 'superadmin'] },
+  { prefix: '/settings', roles: ['tenant', 'designer', 'admin', 'superadmin'] },
+];
+
+async function apiJsonError(
+  message: string,
+  status = 500,
+  details?: unknown,
+  code?: string
+): Promise<Response> {
+  const { jsonError } = await import('@/lib/utils/api-handler');
+  return jsonError(message, status, details, code);
+}
 
 function renderServiceUnavailableHtml(status: number, message: string): Response {
   const html = `<!doctype html>
@@ -71,7 +106,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         await getAuth();
       } catch {
         return pathname.startsWith('/api/')
-          ? jsonError('Layanan autentikasi tidak tersedia.', 503, undefined, 'SERVICE_UNAVAILABLE')
+          ? apiJsonError('Layanan autentikasi tidak tersedia.', 503, undefined, 'SERVICE_UNAVAILABLE')
           : new Response('Layanan autentikasi tidak tersedia.', { status: 503 });
       }
     }
@@ -122,7 +157,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       }
 
       if (!isAllowed) {
-        const res = jsonError('Terlalu banyak permintaan. Silakan tunggu beberapa saat.', 429, undefined, 'RATE_LIMITED');
+        const res = await apiJsonError('Terlalu banyak permintaan. Silakan tunggu beberapa saat.', 429, undefined, 'RATE_LIMITED');
         res.headers.set('Retry-After', '60');
         return res;
       }
@@ -141,6 +176,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
         });
 
         if (session?.user) {
+          const [{ db, users }, { eq }] = await Promise.all([
+            import('@/db'),
+            import('drizzle-orm'),
+          ]);
           const dbUser = await db.query.users.findFirst({
             where: eq(users.id, session.user.id),
             columns: { role: true, status: true },
@@ -159,6 +198,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       } catch (authError) {
         context.locals.user = null;
         context.locals.session = null;
+        const { classifyServerError } = await import('@/lib/utils/error-sanitizer');
         const classifiedAuth = classifyServerError(authError);
         if (classifiedAuth.status >= 500) {
           errorLog('MIDDLEWARE_AUTH', {
@@ -183,6 +223,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
       if (user?.role === 'admin') return context.redirect('/admin');
       if (user?.role === 'designer') return context.redirect('/designer');
       if (user?.role === 'tenant') {
+        const [{ db, stores }, { eq, and, isNull }, { isStoreFullyOnboarded }] = await Promise.all([
+          import('@/db'),
+          import('drizzle-orm'),
+          import('@/services/stores/store.service'),
+        ]);
         const tenantStore = await db.query.stores.findFirst({
           where: and(eq(stores.userId, user.id), isNull(stores.deletedAt)),
           columns: { id: true, subdomain: true, templateId: true, status: true },
@@ -193,46 +238,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
       }
     }
 
-    // 1. Definisikan rute yang wajib diproteksi beserta role yang diizinkan
-    const roleMap = [
-      // Superadmin-only: platform settings, master categories, kurasi template, whitelist, user management
-      { prefix: '/admin/settings', roles: ['superadmin'] },
-      { prefix: '/admin/template-categories', roles: ['superadmin'] },
-      { prefix: '/admin/business-categories', roles: ['superadmin'] },
-      { prefix: '/admin/templates', roles: ['superadmin'] },
-      { prefix: '/admin/whitelist', roles: ['superadmin'] },
-      { prefix: '/admin/users', roles: ['superadmin', 'admin'] },
-      { prefix: '/api/admin/settings', roles: ['superadmin'] },
-      { prefix: '/api/admin/template-categories', roles: ['superadmin'] },
-      { prefix: '/api/admin/business-categories', roles: ['superadmin'] },
-      { prefix: '/api/admin/templates', roles: ['superadmin'] },
-      { prefix: '/api/admin/whitelist', roles: ['superadmin'] },
-      { prefix: '/api/admin/users', roles: ['superadmin', 'admin'] },
-
-      // Admin & Superadmin general access
-      { prefix: '/admin', roles: ['admin', 'superadmin'] },
-      { prefix: '/api/admin', roles: ['admin', 'superadmin'] },
-
-      // Superadmin specific prefix
-      { prefix: '/superadmin', roles: ['superadmin'] },
-      { prefix: '/api/superadmin', roles: ['superadmin'] },
-
-      // Role-specific protected routes
-      { prefix: '/dashboard', roles: ['tenant', 'admin', 'superadmin'] },
-      { prefix: '/onboarding', roles: ['tenant', 'admin', 'superadmin'] },
-      { prefix: '/builder', roles: ['designer', 'tenant', 'admin', 'superadmin'] },
-      { prefix: '/designer', roles: ['designer', 'admin', 'superadmin'] },
-      { prefix: '/checkout', roles: ['tenant', 'admin', 'superadmin'] },
-      { prefix: '/settings', roles: ['tenant', 'designer', 'admin', 'superadmin'] }
-    ];
-
     // 2. Cek apakah rute saat ini termasuk dalam daftar proteksi
-    const protectedRoute = roleMap.find(route => pathname.startsWith(route.prefix));
+    const protectedRoute = ROLE_MAP.find(route => pathname.startsWith(route.prefix));
 
     if (protectedRoute) {
       if (!user) {
         if (pathname.startsWith('/api/')) {
-          return jsonError('Silakan masuk terlebih dahulu untuk melanjutkan.', 401, undefined, 'UNAUTHORIZED');
+          return apiJsonError('Silakan masuk terlebih dahulu untuk melanjutkan.', 401, undefined, 'UNAUTHORIZED');
         }
         if (pathname.startsWith('/builder/preview')) {
           const targetUrl = `${pathname}${context.url.search}`;
@@ -243,14 +255,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
       if ((user as { status?: string }).status === 'suspended') {
         if (pathname.startsWith('/api/')) {
-          return jsonError('Akun Anda ditangguhkan.', 403, undefined, 'FORBIDDEN');
+          return apiJsonError('Akun Anda ditangguhkan.', 403, undefined, 'FORBIDDEN');
         }
         return context.redirect('/auth/login?error=account_suspended');
       }
 
       if (!protectedRoute.roles.includes(user.role as string)) {
         if (pathname.startsWith('/api/')) {
-          return jsonError('Anda tidak memiliki izin mengakses sumber daya ini.', 403, undefined, 'FORBIDDEN');
+          return apiJsonError('Anda tidak memiliki izin mengakses sumber daya ini.', 403, undefined, 'FORBIDDEN');
         }
         return context.redirect('/403');
       }
@@ -259,6 +271,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // Jika bukan rute yang diproteksi, biarkan Astro yang menangani (termasuk 404)
     return finalizeResponse(pathname, await next());
   } catch (error) {
+    const { classifyServerError } = await import('@/lib/utils/error-sanitizer');
     const classified = classifyServerError(error);
     errorLog('MIDDLEWARE', {
       pathname,
@@ -270,7 +283,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     });
 
     if (pathname.startsWith('/api/')) {
-      return jsonError(classified.clientMessage, classified.status, classified.details, classified.code);
+      return apiJsonError(classified.clientMessage, classified.status, classified.details, classified.code);
     }
 
     return renderServiceUnavailableHtml(classified.status, classified.clientMessage);

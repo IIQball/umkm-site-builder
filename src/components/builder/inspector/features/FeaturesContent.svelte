@@ -7,8 +7,10 @@
   } from '../../sections/features/features.helpers';
   import { getEffectiveFeaturesElementOrder } from '../../sections/features/featuresLayout.helpers';
   import ImageUploadDropzone from '../ImageUploadDropzone.svelte';
+  import HeroCtaLinkSelect from '../hero/HeroCtaLinkSelect.svelte';
   import FeaturesComparisonContent from './FeaturesComparisonContent.svelte';
   import FeaturesRepeaterContent from './FeaturesRepeaterContent.svelte';
+  import { MAX_TITLE_WORDS, MAX_DESCRIPTION_WORDS, countWords, clampWords } from '@/lib/utils/text';
 
   export let section: TemplateSection;
   export let onUpdate: (section: TemplateSection) => void;
@@ -43,7 +45,7 @@
         type="text"
         value={badgeText}
         on:input={(e) => handlePropChange('badgeText', e.currentTarget.value)}
-        class="input input-bordered input-sm w-full"
+        class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all w-full"
         placeholder="Keunggulan Layanan Kami"
       />
     </div>
@@ -52,13 +54,16 @@
   <!-- Judul Section -->
   {#if elementOrder.includes('title')}
     <div>
-      <label for="feature-title" class="block font-semibold text-xs text-base-content/80 mb-1">Judul Section (Heading Utama)</label>
+      <div class="flex items-center justify-between mb-1">
+        <label for="feature-title" class="block font-semibold text-xs text-base-content/80">Judul Section (Heading Utama)</label>
+        <span class="text-2xs font-mono text-base-content/50">{countWords(title)}/{MAX_TITLE_WORDS} kata</span>
+      </div>
       <input
         id="feature-title"
         type="text"
         value={title}
-        on:input={(e) => handlePropChange('title', e.currentTarget.value)}
-        class="input input-bordered input-sm w-full"
+        on:input={(e) => handlePropChange('title', clampWords(e.currentTarget.value, MAX_TITLE_WORDS))}
+        class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all w-full"
         placeholder="Kenapa Memilih Produk UMKM Kami?"
       />
     </div>
@@ -67,13 +72,16 @@
   <!-- Subtitle Section -->
   {#if elementOrder.includes('subtitle')}
     <div>
-      <label for="feature-subtitle" class="block font-semibold text-xs text-base-content/80 mb-1">Subjudul (Subtitle)</label>
+      <div class="flex items-center justify-between mb-1">
+        <label for="feature-subtitle" class="block font-semibold text-xs text-base-content/80">Subjudul (Subtitle)</label>
+        <span class="text-2xs font-mono text-base-content/50">{countWords(subtitle)}/{MAX_DESCRIPTION_WORDS} kata</span>
+      </div>
       <textarea
         id="feature-subtitle"
         value={subtitle}
-        on:input={(e) => handlePropChange('subtitle', e.currentTarget.value)}
-        rows="2"
-        class="textarea textarea-bordered textarea-sm w-full resize-y"
+        on:input={(e) => handlePropChange('subtitle', clampWords(e.currentTarget.value, MAX_DESCRIPTION_WORDS))}
+        rows="3"
+        class="px-3 py-2.5 min-h-[88px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-y leading-relaxed w-full resize-y leading-relaxed"
         placeholder="Penjelasan ringkas keunggulan produk/layanan"></textarea>
     </div>
   {/if}
@@ -88,21 +96,16 @@
           type="text"
           value={ctaText}
           on:input={(e) => handlePropChange('ctaText', e.currentTarget.value)}
-          class="input input-bordered input-sm w-full"
+          class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all w-full"
           placeholder="Hubungi Kami Langsung"
         />
       </div>
-      <div>
-        <label for="feature-cta-link" class="block font-semibold text-xs text-base-content/80 mb-1">Link CTA</label>
-        <input
-          id="feature-cta-link"
-          type="text"
-          value={ctaLink}
-          on:input={(e) => handlePropChange('ctaLink', e.currentTarget.value)}
-          class="input input-bordered input-sm w-full"
-          placeholder="# atau https://..."
-        />
-      </div>
+      <HeroCtaLinkSelect
+        id="feature-cta-link"
+        label="Link CTA"
+        value={ctaLink || '#produk'}
+        onChange={(val) => handlePropChange('ctaLink', val)}
+      />
     </div>
   {/if}
 

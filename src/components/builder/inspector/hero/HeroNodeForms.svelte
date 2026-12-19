@@ -90,7 +90,7 @@
           id="hero-node-title-input"
           value={stripEmoji(title)}
           on:input={(e) => onPropChange('title', stripEmoji(e.currentTarget.value))}
-          rows="2"
+          rows="3"
           class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs focus:outline-none focus:border-primary font-bold resize-y"
           placeholder="Produk Terbaik untuk Kebutuhan Anda"
         ></textarea>

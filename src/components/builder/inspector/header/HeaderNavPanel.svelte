@@ -117,22 +117,29 @@
     </div>
 
     <div>
-      <label for="nav-hover-color-token" class="block font-medium text-[11px] text-base-content/70 mb-1">Warna Hover (Token)</label>
+      <label for="nav-hover-color-token" class="block font-medium text-[11px] text-base-content/70 mb-1">Warna Hover (Token / Manual)</label>
       <div class="flex items-center gap-2">
-        <div
-          class="w-5 h-5 rounded-full border border-base-300 shrink-0 shadow-xs"
-          style="background: {matchedNavHoverColor};"
-          title="Preview warna hover"
-        ></div>
+        <input
+          type="color"
+          value={/^#[0-9a-fA-F]{6}$/.test(navHoverColor) ? navHoverColor : '#2563eb'}
+          on:input={(e) => onConfigChange('navHoverColor', e.currentTarget.value)}
+          title="Pilih warna hover manual"
+          class="w-7 h-7 rounded border border-base-300 bg-transparent cursor-pointer shrink-0"
+        />
         <select
           id="nav-hover-color-token"
-          value={matchedNavHoverColor}
-          on:change={(e) => onConfigChange('navHoverColor', e.currentTarget.value)}
+          value={/^#[0-9a-fA-F]{3,8}$/.test(navHoverColor) && !NAV_HOVER_COLOR_TOKENS.some((t) => t.value === navHoverColor) ? '__custom__' : matchedNavHoverColor}
+          on:change={(e) => {
+            if (e.currentTarget.value !== '__custom__') onConfigChange('navHoverColor', e.currentTarget.value);
+          }}
           class="flex-1 px-2.5 py-1.5 bg-base-100 border border-base-300 rounded-lg text-xs text-base-content focus:outline-none focus:border-primary cursor-pointer"
         >
           {#each NAV_HOVER_COLOR_TOKENS as opt}
             <option value={opt.value}>{opt.label}</option>
           {/each}
+          {#if /^#[0-9a-fA-F]{3,8}$/.test(navHoverColor) && !NAV_HOVER_COLOR_TOKENS.some((t) => t.value === navHoverColor)}
+            <option value="__custom__">Kustom ({navHoverColor})</option>
+          {/if}
         </select>
       </div>
     </div>

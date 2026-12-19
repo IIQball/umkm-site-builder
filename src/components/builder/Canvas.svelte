@@ -171,13 +171,6 @@
   role="region"
   aria-label="Canvas Area"
 >
-  <!-- Background Pixel Grid Guide -->
-  {#if $canvasStore.showPixelGrid}
-    <div
-      class="absolute inset-0 pointer-events-none opacity-30 z-0 bg-[radial-gradient(var(--theme-primary, var(--color-primary))_1px,transparent_1px)] [background-size:16px_16px]"
-      aria-hidden="true"></div>
-  {/if}
-
   <!-- Drag Spacing Value Tooltip Overlay -->
   {#if isDraggingSpacing && currentDragTooltip}
     <div class="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-main text-canvas font-mono font-bold text-xs px-3.5 py-1.5 rounded-full shadow-2xl border border-light animate-pulse pointer-events-none flex items-center gap-2">
@@ -225,7 +218,6 @@
       <LayoutGridOverlay
         {viewMode}
         showColumnGrid={$canvasStore.showColumnGrid}
-        showPixelGrid={$canvasStore.showPixelGrid}
       />
 
       {#if sections.length === 0}

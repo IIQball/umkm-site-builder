@@ -51,7 +51,7 @@
     </div>
     <div class="space-y-1">
       <label class="font-semibold text-xs text-base-content" for="testi-header-sub">Deskripsi Subjudul</label>
-      <textarea id="testi-header-sub" rows="2" value={subtitle} on:input={(e) => onPropChange('subtitle', e.currentTarget.value)} class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs" placeholder="Ulasan kepuasan pelanggan..."></textarea>
+      <textarea id="testi-header-sub" rows="3" value={subtitle} on:input={(e) => onPropChange('subtitle', e.currentTarget.value)} class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs" placeholder="Ulasan kepuasan pelanggan..."></textarea>
     </div>
   </div>
 {:else if nodeId === 'title'}

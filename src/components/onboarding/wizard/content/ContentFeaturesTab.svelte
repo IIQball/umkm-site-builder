@@ -13,11 +13,13 @@
 <script lang="ts">
   import { Plus, Trash2 } from 'lucide-svelte';
   import { Button } from '@/components/ui';
+  import SearchableIconDropdown from '@/components/builder/inspector/SearchableIconDropdown.svelte';
+  import { FEATURE_ICON_OPTIONS } from '@/components/builder/sections/features/featureIcons';
   import {
     ITEM_IMAGE_FEATURE_PRESETS,
     SHOWCASE_IMAGE_FEATURE_PRESETS,
   } from '@/components/builder/sections/features/features.helpers';
-  import { ICON_CHOICES } from './contentCustomization.helpers';
+  import { MAX_TITLE_WORDS, MAX_DESCRIPTION_WORDS, countWords, clampWords } from './contentCustomization.helpers';
   import type { StoreContentCustomization } from '../../onboarding.types';
 
   export let customization: StoreContentCustomization;
@@ -54,30 +56,42 @@
   <!-- Section Heading & Subheading -->
   <div class="space-y-3 pb-3 border-b border-light">
     <div>
-      <label for="features-heading-input" class="block text-xs font-bold text-main font-heading mb-1.5">
-        Judul Seksi Keunggulan
-      </label>
+      <div class="flex items-center justify-between mb-1.5">
+        <label for="features-heading-input" class="block text-xs font-bold text-main font-heading">
+          Judul Seksi Keunggulan
+        </label>
+        <span class="text-2xs font-mono text-muted">{countWords(customization.features.heading)}/{MAX_TITLE_WORDS} kata</span>
+      </div>
       <input
         id="features-heading-input"
         type="text"
-        bind:value={customization.features.heading}
-        on:input={() => onUpdate?.()}
+        value={customization.features.heading}
+        on:input={(e) => {
+          customization.features.heading = clampWords(e.currentTarget.value, MAX_TITLE_WORDS);
+          onUpdate?.();
+        }}
         placeholder="Contoh: Mengapa Memilih Kami?"
         class="w-full bg-card text-main border border-light rounded-xl px-3 py-2 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all font-semibold"
       />
     </div>
 
     <div>
-      <label for="features-subheading-input" class="block text-xs font-bold text-main font-heading mb-1.5">
-        Subjudul Penjelas
-      </label>
+      <div class="flex items-center justify-between mb-1.5">
+        <label for="features-subheading-input" class="block text-xs font-bold text-main font-heading">
+          Subjudul Penjelas
+        </label>
+        <span class="text-2xs font-mono text-muted">{countWords(customization.features.subheading)}/{MAX_DESCRIPTION_WORDS} kata</span>
+      </div>
       <textarea
         id="features-subheading-input"
-        bind:value={customization.features.subheading}
-        on:input={() => onUpdate?.()}
-        rows="2"
+        value={customization.features.subheading}
+        on:input={(e) => {
+          customization.features.subheading = clampWords(e.currentTarget.value);
+          onUpdate?.();
+        }}
+        rows="4"
         placeholder="Penjelasan singkat nilai tambah toko Anda..."
-        class="w-full bg-card text-main border border-light rounded-xl p-3 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-none leading-relaxed"
+        class="w-full bg-card text-main border border-light rounded-xl p-3 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-y min-h-[96px] leading-relaxed"
       ></textarea>
     </div>
   </div>
@@ -128,24 +142,23 @@
 
         <!-- Inputs: Formatted cleanly without cramped inline overflow -->
         <div class="space-y-2.5">
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-            <div class="sm:col-span-5">
-              <label for={`feat-icon-${idx}`} class="block text-xs font-semibold text-secondary mb-1">
-                Pilihan Ikon
-              </label>
-              <select
-                id={`feat-icon-${idx}`}
-                bind:value={item.icon}
-                on:change={() => onUpdate?.()}
-                class="w-full bg-nested text-main border border-light rounded-lg px-2.5 py-1.5 text-xs font-sans focus:outline-none focus:border-primary truncate cursor-pointer"
-              >
-                {#each ICON_CHOICES as ico}
-                  <option value={ico.value}>{ico.label}</option>
-                {/each}
-              </select>
+          <div class="space-y-2.5">
+            <div>
+              <SearchableIconDropdown
+                label="Pilihan Ikon"
+                value={item.icon}
+                selectedIcon={item.icon}
+                options={FEATURE_ICON_OPTIONS}
+                onSelect={(val) => {
+                  const next = [...customization.features.items];
+                  next[idx] = { ...next[idx], icon: val };
+                  customization.features.items = next;
+                  onUpdate?.();
+                }}
+              />
             </div>
 
-            <div class="sm:col-span-7">
+            <div>
               <label for={`feat-title-${idx}`} class="block text-xs font-semibold text-secondary mb-1">
                 Judul Keunggulan
               </label>
@@ -161,16 +174,24 @@
           </div>
 
           <div>
-            <label for={`feat-desc-${idx}`} class="block text-xs font-semibold text-secondary mb-1">
-              Deskripsi Manfaat
-            </label>
+            <div class="flex items-center justify-between mb-1">
+              <label for={`feat-desc-${idx}`} class="block text-xs font-semibold text-secondary">
+                Deskripsi Manfaat
+              </label>
+              <span class="text-2xs font-mono text-muted">{countWords(item.description)}/{MAX_DESCRIPTION_WORDS} kata</span>
+            </div>
             <textarea
               id={`feat-desc-${idx}`}
-              bind:value={item.description}
-              on:input={() => onUpdate?.()}
-              rows="2"
+              value={item.description}
+              on:input={(e) => {
+                const next = [...customization.features.items];
+                next[idx] = { ...next[idx], description: clampWords(e.currentTarget.value) };
+                customization.features.items = next;
+                onUpdate?.();
+              }}
+              rows="4"
               placeholder="Jelaskan secara singkat manfaat belanja ini bagi pelanggan..."
-              class="w-full bg-nested text-main border border-light rounded-lg p-2.5 text-xs font-sans focus:outline-none focus:border-primary resize-none leading-relaxed"
+              class="w-full bg-nested text-main border border-light rounded-lg p-2.5 text-xs font-sans focus:outline-none focus:border-primary resize-y min-h-[96px] leading-relaxed"
             ></textarea>
           </div>
         </div>

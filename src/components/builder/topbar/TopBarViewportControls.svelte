@@ -6,7 +6,6 @@
     Undo2,
     Redo2,
     Grid,
-    Grid2X2,
   } from 'lucide-svelte';
   import { Button } from '@/components/ui';
   import { editorStore, canvasStore, canUndo, canRedo } from '../stores/editorStore';
@@ -82,7 +81,7 @@
     </Button>
   </div>
 
-  <!-- Figma-style Columns & Pixel Grid Guide Toggles -->
+  <!-- Figma-style Column Guide Toggle -->
   <div class="hidden lg:flex items-center bg-nested rounded-lg p-0.5 border border-light">
     <Button
       type="button"
@@ -94,18 +93,6 @@
     >
       <Grid size={12} />
       <span class="text-xs">Kolom</span>
-    </Button>
-
-    <Button
-      type="button"
-      size="xs"
-      variant={$canvasStore.showPixelGrid ? 'secondary' : 'ghost'}
-      on:click={() => canvasStore.togglePixelGrid()}
-      class="!flex !items-center !gap-1 !px-2 !py-1 !h-auto !min-h-0 rounded text-xs {$canvasStore.showPixelGrid ? 'bg-card text-primary font-semibold shadow-xs' : 'text-secondary hover:text-main'}"
-      title="Toggle 8px Pixel Grid Pattern"
-    >
-      <Grid2X2 size={12} />
-      <span class="text-xs">Grid</span>
     </Button>
   </div>
 </div>

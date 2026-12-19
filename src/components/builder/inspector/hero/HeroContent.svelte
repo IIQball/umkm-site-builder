@@ -2,6 +2,7 @@
   import type { TemplateSection } from '@/schemas';
   import { Button } from '@/components/ui';
   import { makeHandlePropChange } from '../content.helpers';
+  import { MAX_TITLE_WORDS, MAX_DESCRIPTION_WORDS, countWords, clampWords } from '@/lib/utils/text';
   import HeroImageUploadContent from './HeroImageUploadContent.svelte';
   import HeroVideoUploadContent from './HeroVideoUploadContent.svelte';
   import HeroCtaLinkSelect from './HeroCtaLinkSelect.svelte';
@@ -64,7 +65,7 @@
           type="text"
           value={stripEmoji(section.props?.badgeText ?? '')}
           on:input={(e) => handlePropChange('badgeText', stripEmoji(e.currentTarget.value))}
-          class="input input-bordered input-sm w-full min-h-[40px] h-10 text-xs px-3 rounded-xl"
+          class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all w-full min-h-[40px] h-10 text-xs px-3 rounded-xl"
           placeholder="Promo Spesial UMKM"
         />
       </div>
@@ -80,15 +81,18 @@
   <!-- Judul Utama (H1) -->
   {#if elementOrder.includes('title')}
     <div>
-      <label for="hero-title" class="block font-semibold text-xs text-base-content/80 mb-1">
-        Judul Utama (H1)
-      </label>
+      <div class="flex items-center justify-between mb-1">
+        <label for="hero-title" class="block font-semibold text-xs text-base-content/80">
+          Judul Utama (H1)
+        </label>
+        <span class="text-2xs font-mono text-base-content/50">{countWords(String(section.props?.title ?? ''))}/{MAX_TITLE_WORDS} kata</span>
+      </div>
       <input
         id="hero-title"
         type="text"
         value={stripEmoji(section.props?.title ?? '')}
-        on:input={(e) => handlePropChange('title', stripEmoji(e.currentTarget.value))}
-        class="input input-bordered input-sm w-full min-h-[40px] h-10 text-xs px-3 rounded-xl"
+        on:input={(e) => handlePropChange('title', clampWords(stripEmoji(e.currentTarget.value), MAX_TITLE_WORDS))}
+        class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all w-full min-h-[40px] h-10 text-xs px-3 rounded-xl"
         placeholder="Selamat datang di toko kami"
       />
     </div>
@@ -97,15 +101,18 @@
   <!-- Subjudul & Deskripsi -->
   {#if elementOrder.includes('subtitle')}
     <div>
-      <label for="hero-subtitle" class="block font-semibold text-xs text-base-content/80 mb-1">
-        Subjudul & Deskripsi
-      </label>
+      <div class="flex items-center justify-between mb-1">
+        <label for="hero-subtitle" class="block font-semibold text-xs text-base-content/80">
+          Subjudul & Deskripsi
+        </label>
+        <span class="text-2xs font-mono text-base-content/50">{countWords(subtitle)}/{MAX_DESCRIPTION_WORDS} kata</span>
+      </div>
       <textarea
         id="hero-subtitle"
         value={stripEmoji(subtitle)}
-        on:input={(e) => handlePropChange('subtitle', stripEmoji(e.currentTarget.value))}
-        rows="2"
-        class="textarea textarea-bordered textarea-sm w-full resize-y rounded-xl p-3 text-xs min-h-[64px]"
+        on:input={(e) => handlePropChange('subtitle', clampWords(stripEmoji(e.currentTarget.value), MAX_DESCRIPTION_WORDS))}
+        rows="3"
+        class="px-3 py-2.5 min-h-[88px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-y leading-relaxed w-full resize-y rounded-xl p-3 text-xs min-h-[80px] leading-relaxed"
         placeholder="Produk berkualitas dengan harga terjangkau dan pelayanan terpercaya."
       ></textarea>
     </div>
@@ -143,7 +150,7 @@
           type="text"
           value={stripEmoji(section.props?.ctaText ?? '')}
           on:input={(e) => handlePropChange('ctaText', stripEmoji(e.currentTarget.value))}
-          class="input input-bordered input-sm w-full min-h-[40px] h-10 text-xs px-3 rounded-xl"
+          class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all w-full min-h-[40px] h-10 text-xs px-3 rounded-xl"
           placeholder="Lihat Katalog"
         />
       </div>

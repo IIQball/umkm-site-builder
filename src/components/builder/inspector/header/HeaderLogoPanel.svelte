@@ -2,6 +2,7 @@
   import { Image as ImageIcon } from 'lucide-svelte';
   import { Button } from '@/components/ui';
   import type { TemplateSection } from '@/schemas';
+  import { resolveColorTokenMatch } from '../../sections/header/headerNav.helpers';
 
   export let section: TemplateSection;
   export let onConfigChange: (key: string, value: unknown) => void;
@@ -32,6 +33,13 @@
     { value: 'var(--theme-text-muted, #64748b)', label: 'Teks Redup (Text Muted)' },
     { value: '#ffffff', label: 'Putih Bersih (White)' },
   ];
+
+  $: matchedLogoTextColor = resolveColorTokenMatch(
+    logoTextColor,
+    textTokenOptions,
+    textTokenOptions[0].value
+  );
+  $: isCustomHex = /^#[0-9a-fA-F]{3,8}$/.test(logoTextColor) && !textTokenOptions.some((o) => o.value === logoTextColor);
 </script>
 
 <div class="space-y-3 p-3 bg-base-200/40 rounded-xl border border-base-200">
@@ -83,17 +91,31 @@
       </div>
 
       <div>
-        <label for="logo-text-token" class="block font-medium text-[11px] text-base-content/70 mb-1">Warna Teks Brand (Token)</label>
-        <select
-          id="logo-text-token"
-          value={logoTextColor}
-          on:change={(e) => onConfigChange('logoTextColor', e.currentTarget.value)}
-          class="w-full px-2.5 py-1.5 bg-base-100 border border-base-300 rounded-lg text-xs text-base-content focus:outline-none focus:border-primary"
-        >
-          {#each textTokenOptions as opt}
-            <option value={opt.value}>{opt.label}</option>
-          {/each}
-        </select>
+        <label for="logo-text-token" class="block font-medium text-[11px] text-base-content/70 mb-1">Warna Teks Brand (Token / Manual)</label>
+        <div class="flex items-center gap-2">
+          <input
+            type="color"
+            value={isCustomHex ? logoTextColor : '#0f172a'}
+            on:input={(e) => onConfigChange('logoTextColor', e.currentTarget.value)}
+            title="Pilih warna teks brand manual"
+            class="w-8 h-8 rounded border border-base-300 bg-transparent cursor-pointer shrink-0"
+          />
+          <select
+            id="logo-text-token"
+            value={isCustomHex ? '__custom__' : matchedLogoTextColor}
+            on:change={(e) => {
+              if (e.currentTarget.value !== '__custom__') onConfigChange('logoTextColor', e.currentTarget.value);
+            }}
+            class="flex-1 px-2.5 py-1.5 bg-base-100 border border-base-300 rounded-lg text-xs text-base-content focus:outline-none focus:border-primary"
+          >
+            {#each textTokenOptions as opt}
+              <option value={opt.value}>{opt.label}</option>
+            {/each}
+            {#if isCustomHex}
+              <option value="__custom__">Kustom ({logoTextColor})</option>
+            {/if}
+          </select>
+        </div>
       </div>
     </div>
   {/if}

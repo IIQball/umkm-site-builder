@@ -1,9 +1,10 @@
 <script lang="ts">
   import { fade, scale } from 'svelte/transition';
-  import { X, Plus, Minus, ShoppingBag, ShoppingCart, ChevronDown, ChevronUp } from 'lucide-svelte';
+  import { X, Plus, Minus, ShoppingCart, ChevronDown, ChevronUp } from 'lucide-svelte';
   import type { ProductItem } from '@/types';
   import { formatIDR } from '@/lib/currency';
   import { Badge } from '@/components/ui';
+  import ProductImageGallery from './ProductImageGallery.svelte';
 
   export let isOpen: boolean = false;
   export let product: ProductItem | null = null;
@@ -75,24 +76,19 @@
   $: variantAdjustment = Object.values(selectedVariants).reduce((sum, opt) => sum + (Number(opt?.priceAdjustment) || 0), 0);
   $: unitPrice = basePrice + variantAdjustment;
   $: totalPrice = unitPrice * qty;
-  $: displayImage = product?.image || product?.imageUrl || product?.imageUrls?.[0] || null;
+  $: galleryImages = (() => {
+    const rawList = Array.isArray(product?.imageUrls) && product.imageUrls.length > 0
+      ? product.imageUrls
+      : [product?.image, product?.imageUrl];
+    return Array.from(
+      new Set(rawList.filter((url): url is string => typeof url === 'string' && url.trim().length > 0))
+    );
+  })();
   $: categoryName = product?.categoryName || product?.category?.name || null;
 
-  const handleConfirmAddToCart = () => {
-    if (!product) return;
-    onAddToCart(product, selectedVariants, qty, unitPrice);
-    onClose();
-  };
-
-  const handleConfirmBuyNow = () => {
-    if (!product) return;
-    onBuyNow(product, selectedVariants, qty, unitPrice);
-    onClose();
-  };
-
-  const handleKeydown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && isOpen) onClose();
-  };
+  const handleConfirmAddToCart = () => { if (product) { onAddToCart(product, selectedVariants, qty, unitPrice); onClose(); } };
+  const handleConfirmBuyNow = () => { if (product) { onBuyNow(product, selectedVariants, qty, unitPrice); onClose(); } };
+  const handleKeydown = (e: KeyboardEvent) => { if (e.key === 'Escape' && isOpen) onClose(); };
 </script>
 
 <svelte:window on:keydown={handleKeydown} />
@@ -114,7 +110,7 @@
       tabindex="-1"
     ></button>
     <div
-      class="relative w-full max-w-lg bg-card rounded-2xl shadow-2xl border border-light overflow-hidden flex flex-col max-h-[90vh]"
+      class="relative w-full max-w-md md:max-w-3xl bg-card rounded-2xl shadow-2xl border border-light overflow-y-auto max-h-[90vh]"
       transition:scale={{ start: 0.95, duration: 200 }}
     >
       <!-- Header -->
@@ -132,25 +128,18 @@
         </button>
       </div>
 
-      <!-- Content (Scrollable) -->
-      <div class="p-5 overflow-y-auto space-y-5 text-left bg-card">
-        <!-- Product Quick Info -->
-        <div class="flex gap-4 items-start bg-nested p-3.5 rounded-xl border border-light">
-          <div class="w-20 h-20 rounded-lg overflow-hidden bg-base-200 flex-shrink-0">
-            {#if displayImage}
-              <img
-                src={displayImage}
-                alt={product.name}
-                class="w-full h-full object-cover"
-              />
-            {:else}
-              <div class="w-full h-full flex items-center justify-center text-base-content/40">
-                <ShoppingBag size={24} />
-              </div>
-            {/if}
+      <!-- Content -->
+      <div class="p-4 sm:p-5 text-left bg-card">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 items-start">
+          <!-- Left: Strict Product Image Gallery -->
+          <div class="w-full min-w-0">
+            <ProductImageGallery images={galleryImages} alt={product.name} />
           </div>
 
-          <div class="flex-1 min-w-0">
+          <!-- Right: Product Info, Variants & Qty -->
+          <div class="space-y-4 min-w-0">
+            <div class="bg-nested p-3.5 rounded-xl border border-light">
+              <div class="flex-1 min-w-0">
             {#if categoryName}
               <div class="mb-1">
                 <Badge variant="slate" size="sm" dot={false} uppercase>
@@ -256,6 +245,8 @@
             >
               <Plus size={14} />
             </button>
+          </div>
+        </div>
           </div>
         </div>
       </div>

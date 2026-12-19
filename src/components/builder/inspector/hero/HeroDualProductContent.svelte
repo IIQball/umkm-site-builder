@@ -77,7 +77,7 @@
           id="select-prod-1"
           value={activeIndex1}
           on:change={(e) => onPropChange('selectedProductIndex1', parseInt(e.currentTarget.value, 10))}
-          class="select select-bordered select-xs w-full"
+          class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all w-full"
         >
           {#each catalogProducts as prod, idx}
             <option value={idx}>
@@ -95,7 +95,7 @@
           id="select-prod-2"
           value={activeIndex2}
           on:change={(e) => onPropChange('selectedProductIndex2', parseInt(e.currentTarget.value, 10))}
-          class="select select-bordered select-xs w-full"
+          class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all w-full"
         >
           {#each catalogProducts as prod, idx}
             <option value={idx}>

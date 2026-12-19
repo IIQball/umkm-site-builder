@@ -28,7 +28,6 @@ export interface CanvasState {
   activeMargin: '16px' | '24px' | '32px' | '48px';
   canvasMargin: '16px' | '24px' | '32px' | '48px';
   showColumnGrid: boolean;
-  showPixelGrid: boolean;
   previewTheme: 'light' | 'dark';
   leftSidebarOpen: boolean;
   rightSidebarOpen: boolean;
@@ -45,7 +44,6 @@ export const initialCanvasState: CanvasState = {
   activeMargin: '24px',
   canvasMargin: '24px',
   showColumnGrid: false,
-  showPixelGrid: false,
   previewTheme: 'light',
   leftSidebarOpen: true,
   rightSidebarOpen: true,

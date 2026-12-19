@@ -32,6 +32,8 @@
   export let onNext: (() => void) | undefined = undefined;
 
   export let categories: Array<{ id: string; name: string }> = [];
+  export let products: Array<Record<string, unknown>> = [];
+  export let isEdit: boolean = false;
   export let storeName: string = "";
   export let waNumber: string = "";
   export let address: string = "";
@@ -55,15 +57,21 @@
     : DEFAULT_TEMPLATE_CONFIG;
 
   $: activeAddress = address || customization?.footer?.address || "";
-  $: activeStoreName = customization?.header?.logoText || storeName || subdomain || "Toko UMKM";
+  $: customHeaderName = customization?.header?.logoText;
+  $: activeStoreName =
+    (customHeaderName && customHeaderName !== "Toko UMKM" ? customHeaderName : "") ||
+    storeName ||
+    subdomain ||
+    "Toko UMKM";
 
   $: activeStoreData = {
-    id: "preview-store",
+    id: storeId || "preview-store",
     templateId: selectedTemplate?.id || "preview-template",
     name: activeStoreName,
     subdomain: subdomain || "toko",
     address: activeAddress,
     waNumber: waNumber || "",
+    logoUrl: customization?.header?.logoImageUrl || customization?.footer?.logoImageUrl || "",
     googleMapsUrl: googleMapsUrl || customization?.maps?.branches?.[0]?.googleMapsUrl || "",
     branchMode: branchMode || customization?.maps?.branchMode || "single",
     branches: branches && branches.length > 0 ? branches : (customization?.maps?.branches || []),
@@ -86,9 +94,10 @@
     </p>
   </div>
 
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
     <!-- Left Section: Inputs & Template Picker (5 cols) -->
-    <div class="lg:col-span-5 space-y-5">
+    <div class="lg:col-span-5 flex flex-col gap-5">
+      <div class="space-y-5 flex-1">
       <!-- 1. Status Operasional Toko -->
       <div class="p-4 sm:p-5 rounded-2xl bg-nested border border-light space-y-3">
         <div class="flex items-center justify-between gap-4">
@@ -162,9 +171,10 @@
           <span class="font-medium">{submitError}</span>
         </div>
       {/if}
+      </div>
 
       <!-- Navigasi Aksi Bawah -->
-      <div class="flex items-center justify-between gap-3 pt-2">
+      <div class="flex items-center justify-between gap-3 pt-2 mt-auto">
         <Button
           variant="ghost"
           size="md"
@@ -214,10 +224,13 @@
         {finalMergedConfig}
         {activeStoreData}
         {categories}
+        products={products as never}
+        isLiveStorefront={isEdit}
         {subdomain}
         {mainDomain}
         {canvasCssVars}
         bind:previewViewMode
+        containerClass="h-[680px] lg:h-[760px]"
       />
     </div>
   </div>

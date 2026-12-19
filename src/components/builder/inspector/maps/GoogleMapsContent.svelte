@@ -46,6 +46,8 @@
     : DEFAULT_BRANCHES) as MapBranchItem[];
 
   $: showHeader = elementOrder.includes('badge') || elementOrder.includes('title') || elementOrder.includes('subtitle');
+  $: showStoreHoursInCard = preset === 'split_map_info' || preset === 'card_overlay_bottom';
+  $: showFacilitiesInCard = preset === 'split_map_info' || preset === 'floating_address_card';
 </script>
 
 <div class="space-y-4 text-left">
@@ -104,6 +106,8 @@
       {googleMapsUrl}
       {storeHours}
       {facilities}
+      showStoreHours={showStoreHoursInCard}
+      showFacilities={showFacilitiesInCard}
       onPropChange={handlePropChange}
     />
   {/if}
@@ -156,22 +160,22 @@
         <label for="map-landmark" class="block text-xs font-semibold text-base-content/70 mb-1">Patokan Terdekat (Landmark)</label>
         <textarea
           id="map-landmark"
-          rows="2"
+          rows="3"
           value={directionsLandmark}
           on:input={(e) => handlePropChange('directionsLandmark', e.currentTarget.value)}
           placeholder="100 meter ke arah timur dari bundaran kota..."
-          class="w-full px-3 py-1.5 bg-base-100 border border-base-300 rounded-lg text-xs resize-y"
+          class="w-full px-3 py-2 bg-base-100 border border-base-300 rounded-lg text-xs resize-y min-h-[84px] leading-relaxed"
         ></textarea>
       </div>
       <div>
         <label for="map-parking" class="block text-xs font-semibold text-base-content/70 mb-1">Keterangan Parkir Kendaraan</label>
         <textarea
           id="map-parking"
-          rows="2"
+          rows="3"
           value={directionsParking}
           on:input={(e) => handlePropChange('directionsParking', e.currentTarget.value)}
           placeholder="Tersedia area parkir motor & mobil gratis..."
-          class="w-full px-3 py-1.5 bg-base-100 border border-base-300 rounded-lg text-xs resize-y"
+          class="w-full px-3 py-2 bg-base-100 border border-base-300 rounded-lg text-xs resize-y min-h-[84px] leading-relaxed"
         ></textarea>
       </div>
     </div>

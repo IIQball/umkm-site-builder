@@ -4,6 +4,7 @@
   import type { TestimonialItem } from '@/types';
   import { Button } from '@/components/ui';
   import { makeHandlePropChange } from '../content.helpers';
+  import { MAX_TITLE_WORDS, MAX_DESCRIPTION_WORDS, countWords, clampWords } from '@/lib/utils/text';
   import { DEFAULT_TESTIMONIALS } from '../../sections/testimonials/testimonials.helpers';
   import { getEffectiveTestimonialsElementOrder } from '../../sections/testimonials/testimonialsLayout.helpers';
   import TestimonialItemCard from './TestimonialItemCard.svelte';
@@ -126,14 +127,17 @@
 
     {#if elementOrder.includes('title')}
       <div>
-        <label for="testi-title" class="block font-semibold text-xs text-base-content/80 mb-1">
-          Judul Utama Testimoni (H2)
-        </label>
+        <div class="flex items-center justify-between mb-1">
+          <label for="testi-title" class="block font-semibold text-xs text-base-content/80">
+            Judul Utama Testimoni (H2)
+          </label>
+          <span class="text-2xs font-mono text-base-content/50">{countWords(title)}/{MAX_TITLE_WORDS} kata</span>
+        </div>
         <input
           id="testi-title"
           type="text"
           value={title}
-          on:input={(e) => handlePropChange('title', e.currentTarget.value)}
+          on:input={(e) => handlePropChange('title', clampWords(e.currentTarget.value, MAX_TITLE_WORDS))}
           class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-md text-base-content text-xs font-bold placeholder-base-content/40 focus:outline-none focus:border-primary"
           placeholder="Kata Mereka yang Sudah Mencoba"
         />
@@ -142,15 +146,18 @@
 
     {#if elementOrder.includes('subtitle')}
       <div>
-        <label for="testi-subtitle" class="block font-semibold text-xs text-base-content/80 mb-1">
-          Deskripsi Subjudul
-        </label>
+        <div class="flex items-center justify-between mb-1">
+          <label for="testi-subtitle" class="block font-semibold text-xs text-base-content/80">
+            Deskripsi Subjudul
+          </label>
+          <span class="text-2xs font-mono text-base-content/50">{countWords(subtitle)}/{MAX_DESCRIPTION_WORDS} kata</span>
+        </div>
         <textarea
           id="testi-subtitle"
           value={subtitle}
-          on:input={(e) => handlePropChange('subtitle', e.currentTarget.value)}
-          rows="2"
-          class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-md text-base-content text-xs placeholder-base-content/40 focus:outline-none focus:border-primary resize-y"
+          on:input={(e) => handlePropChange('subtitle', clampWords(e.currentTarget.value, MAX_DESCRIPTION_WORDS))}
+          rows="3"
+          class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-md text-base-content text-xs placeholder-base-content/40 focus:outline-none focus:border-primary resize-y leading-relaxed"
           placeholder="Kepuasan rasa dan kualitas produk adalah prioritas utama kami."
         ></textarea>
       </div>
@@ -199,6 +206,7 @@
         <TestimonialItemCard
           {item}
           {index}
+          {activePreset}
           totalItems={testimonials.length}
           onFieldChange={(field, val) => handleTestimonialChange(index, field, val)}
           onMove={(dir) => handleMoveReview(index, dir)}

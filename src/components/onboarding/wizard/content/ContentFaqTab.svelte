@@ -13,6 +13,7 @@
 <script lang="ts">
   import { Plus, Trash2 } from 'lucide-svelte';
   import { Button } from '@/components/ui';
+  import { MAX_TITLE_WORDS, MAX_DESCRIPTION_WORDS, countWords, clampWords } from './contentCustomization.helpers';
   import type { StoreContentCustomization } from '../../onboarding.types';
 
   export let customization: StoreContentCustomization;
@@ -48,30 +49,42 @@
   <!-- Section Heading & Subheading -->
   <div class="space-y-3 pb-3 border-b border-light">
     <div>
-      <label for="faq-heading-input" class="block text-xs font-bold text-main font-heading mb-1.5">
-        Judul Seksi FAQ
-      </label>
+      <div class="flex items-center justify-between mb-1.5">
+        <label for="faq-heading-input" class="block text-xs font-bold text-main font-heading">
+          Judul Seksi FAQ
+        </label>
+        <span class="text-2xs font-mono text-muted">{countWords(customization.faq.heading)}/{MAX_TITLE_WORDS} kata</span>
+      </div>
       <input
         id="faq-heading-input"
         type="text"
-        bind:value={customization.faq.heading}
-        on:input={() => onUpdate?.()}
+        value={customization.faq.heading}
+        on:input={(e) => {
+          customization.faq.heading = clampWords(e.currentTarget.value, MAX_TITLE_WORDS);
+          onUpdate?.();
+        }}
         placeholder="Contoh: Pertanyaan yang Sering Diajukan"
         class="w-full bg-card text-main border border-light rounded-xl px-3 py-2 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all font-semibold"
       />
     </div>
 
     <div>
-      <label for="faq-subheading-input" class="block text-xs font-bold text-main font-heading mb-1.5">
-        Subjudul Penjelas
-      </label>
+      <div class="flex items-center justify-between mb-1.5">
+        <label for="faq-subheading-input" class="block text-xs font-bold text-main font-heading">
+          Subjudul Penjelas
+        </label>
+        <span class="text-2xs font-mono text-muted">{countWords(customization.faq.subheading)}/{MAX_DESCRIPTION_WORDS} kata</span>
+      </div>
       <textarea
         id="faq-subheading-input"
-        bind:value={customization.faq.subheading}
-        on:input={() => onUpdate?.()}
-        rows="2"
+        value={customization.faq.subheading}
+        on:input={(e) => {
+          customization.faq.subheading = clampWords(e.currentTarget.value);
+          onUpdate?.();
+        }}
+        rows="4"
         placeholder="Jawaban cepat seputar toko, pemesanan, dan transaksi..."
-        class="w-full bg-card text-main border border-light rounded-xl p-3 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-none leading-relaxed"
+        class="w-full bg-card text-main border border-light rounded-xl p-3 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-y min-h-[96px] leading-relaxed"
       ></textarea>
     </div>
   </div>
@@ -136,16 +149,24 @@
           </div>
 
           <div>
-            <label for={`faq-a-${idx}`} class="block text-xs font-semibold text-secondary mb-1">
-              Jawaban
-            </label>
+            <div class="flex items-center justify-between mb-1">
+              <label for={`faq-a-${idx}`} class="block text-xs font-semibold text-secondary">
+                Jawaban
+              </label>
+              <span class="text-2xs font-mono text-muted">{countWords(item.answer)}/{MAX_DESCRIPTION_WORDS} kata</span>
+            </div>
             <textarea
               id={`faq-a-${idx}`}
-              bind:value={item.answer}
-              on:input={() => onUpdate?.()}
-              rows="2"
+              value={item.answer}
+              on:input={(e) => {
+                const next = [...customization.faq.faqs];
+                next[idx] = { ...next[idx], answer: clampWords(e.currentTarget.value) };
+                customization.faq.faqs = next;
+                onUpdate?.();
+              }}
+              rows="4"
               placeholder="Tuliskan jawaban yang ramah dan jelas..."
-              class="w-full bg-nested text-main border border-light rounded-lg p-2.5 text-xs font-sans focus:outline-none focus:border-primary resize-none leading-relaxed"
+              class="w-full bg-nested text-main border border-light rounded-lg p-2.5 text-xs font-sans focus:outline-none focus:border-primary resize-y min-h-[96px] leading-relaxed"
             ></textarea>
           </div>
         </div>

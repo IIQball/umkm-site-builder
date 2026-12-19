@@ -8,6 +8,7 @@ import { getMaxStoreBranches } from '@/services/finance';
 import { resolveStoreCoordinates } from '@/lib/stores/coordinates';
 import { logActivity } from '@/services/audit.service';
 import { handleApiRoute, jsonSuccess, jsonError, parseJsonBody } from '@/lib/utils/api-handler';
+import { clampCustomizationSectionsText } from '@/lib/utils/text';
 import { ZodError } from 'zod';
 
 export const PUT: APIRoute = async (context) => {
@@ -40,6 +41,7 @@ export const PUT: APIRoute = async (context) => {
       };
       if (data.customization && typeof data.customization === 'object') {
         Object.assign(updatedCustomization, data.customization);
+        clampCustomizationSectionsText(updatedCustomization);
       }
       if (data.regionData !== undefined) {
         updatedCustomization.region = data.regionData;

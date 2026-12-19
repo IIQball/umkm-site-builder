@@ -6,6 +6,7 @@
   import LogoNodeForm from './header/LogoNodeForm.svelte';
   import NavLinksNodeForm from './header/NavLinksNodeForm.svelte';
   import HeroNodeForms from './hero/HeroNodeForms.svelte';
+  import HeroCtaLinkSelect from './hero/HeroCtaLinkSelect.svelte';
   import FeatureHeadingNodeForm from './features/FeatureHeadingNodeForm.svelte';
   import FeatureItemNodeForm from './features/FeatureItemNodeForm.svelte';
   import FeatureImageNodeForm from './features/FeatureImageNodeForm.svelte';
@@ -91,17 +92,12 @@
           placeholder="Hubungi Kami Langsung"
         />
       </div>
-      <div class="space-y-1">
-        <label for="feat-cta-link" class="font-semibold text-xs text-base-content/80">Link / Tujuan CTA</label>
-        <input
-          id="feat-cta-link"
-          type="text"
-          value={(section.props?.ctaLink as string) || ''}
-          on:input={(e) => onPropChange('ctaLink', e.currentTarget.value)}
-          class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs"
-          placeholder="# atau https://..."
-        />
-      </div>
+      <HeroCtaLinkSelect
+        id="feat-cta-link"
+        label="Link / Tujuan CTA"
+        value={(section.props?.ctaLink as string) || '#produk'}
+        onChange={(val) => onPropChange('ctaLink', val)}
+      />
     </div>
   {:else if section.type === 'features' && (nodeId === 'before_card' || nodeId === 'after_card')}
     <FeaturesComparisonContent {section} onUpdate={onSectionUpdate} />

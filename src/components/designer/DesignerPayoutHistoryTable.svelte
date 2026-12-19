@@ -236,6 +236,7 @@
       totalItems={filteredPayouts.length}
       {pageSize}
       pageParam="payoutPage"
+      autoUpdateUrl={false}
     />
   {/if}
 </Card>

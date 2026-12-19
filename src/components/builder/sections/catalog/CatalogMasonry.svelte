@@ -82,7 +82,7 @@
           {#if product.badge}
             <span
               class="absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow-xs"
-              style="background-color: var(--theme-secondary, var(--color-secondary)); color: var(--theme-secondary-text, var(--color-text-main)); font-size: var(--theme-text-caption, var(--text-caption-size, 10px)); font-weight: var(--theme-text-caption-weight, var(--text-caption-weight, 700));"
+              style="background-color: var(--theme-secondary, var(--color-secondary)); color: var(--catalog-badge-text-color, var(--theme-secondary-text, #0f172a)) !important; font-size: var(--theme-text-caption, var(--text-caption-size, 10px)); font-weight: var(--theme-text-caption-weight, var(--text-caption-weight, 700));"
             >
               {product.badge}
             </span>

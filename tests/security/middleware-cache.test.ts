@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:middleware', () => ({ defineMiddleware: (handler: unknown) => handler }));
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: vi.fn().mockResolvedValue(null) } }, getAuth: vi.fn() }));
-vi.mock('@/services/stores', () => ({ isStoreFullyOnboarded: vi.fn() }));
+vi.mock('@/services/stores/store.service', () => ({ isStoreFullyOnboarded: vi.fn() }));
 
 let onRequest: typeof import('@/middleware').onRequest;
 

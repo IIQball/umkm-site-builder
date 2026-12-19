@@ -4,6 +4,7 @@
     MapPin, Building2, Landmark, Map as MapIcon, Milestone,
     Home, ChevronsUpDown, Check, AlertCircle, AlertTriangle, Search, Loader2
   } from 'lucide-svelte';
+  import { hasAnyRegionDetail, parseSavedAddressIntoRegion } from './regionAddress.helpers';
 
   interface Region {
     id: string;
@@ -39,13 +40,35 @@
       .join(' ');
   }
 
+  async function loadSubDistricts(districtId: string) {
+    isLoadingSubDistricts = true;
+    try {
+      const res = await fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/villages/${districtId}.json`);
+      if (res.ok) {
+        const data: Region[] = await res.json();
+        subDistricts = data.map((s) => ({ ...s, name: toTitleCase(s.name) }));
+      }
+    } catch (err) {
+      console.error('Gagal memuat kelurahan:', err);
+    } finally {
+      isLoadingSubDistricts = false;
+    }
+  }
+
   onMount(async () => {
+    if (address && !hasAnyRegionDetail(regionData)) {
+      regionData = parseSavedAddressIntoRegion(address, regionData);
+    }
     isLoadingDistricts = true;
     try {
       const res = await fetch('https://www.emsifa.com/api-wilayah-indonesia/api/districts/3510.json');
       if (res.ok) {
         const data: Region[] = await res.json();
         districts = data.map((d) => ({ ...d, name: toTitleCase(d.name) }));
+        if (regionData.district) {
+          const matched = districts.find((d) => d.name.toLowerCase() === regionData.district.toLowerCase());
+          if (matched) await loadSubDistricts(matched.id);
+        }
       }
     } catch (err) {
       console.error('Gagal memuat daftar kecamatan:', err);
@@ -60,19 +83,7 @@
     subDistricts = [];
     openDist = false;
     distSearch = '';
-
-    isLoadingSubDistricts = true;
-    try {
-      const res = await fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/villages/${d.id}.json`);
-      if (res.ok) {
-        const data: Region[] = await res.json();
-        subDistricts = data.map((s) => ({ ...s, name: toTitleCase(s.name) }));
-      }
-    } catch (err) {
-      console.error('Gagal memuat kelurahan:', err);
-    } finally {
-      isLoadingSubDistricts = false;
-    }
+    await loadSubDistricts(d.id);
   }
 
   function onSelectSubDistrict(s: Region) {
@@ -98,8 +109,6 @@
     if (parts.length > 0) {
       parts.push('Kab. Banyuwangi, Jawa Timur');
       address = parts.join(', ');
-    } else {
-      address = '';
     }
   }
 </script>

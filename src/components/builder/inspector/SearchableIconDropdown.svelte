@@ -10,7 +10,18 @@
   export let label: string = 'Pilih Ikon';
 
   let isOpen = false;
+  let openUpward = false;
+  let triggerWrapperEl: HTMLDivElement | null = null;
   let searchQuery = '';
+
+  function toggleDropdown() {
+    if (!isOpen && triggerWrapperEl && typeof window !== 'undefined') {
+      const rect = triggerWrapperEl.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      openUpward = spaceBelow < 270 && rect.top > 270;
+    }
+    isOpen = !isOpen;
+  }
 
   $: effectiveValue = selectedIcon || value;
   $: selectedOpt = options.find((o) => o.value === effectiveValue) || options[0];
@@ -40,7 +51,7 @@
 
 <svelte:window on:keydown={handleKeydown} />
 
-<div class="relative w-full">
+<div bind:this={triggerWrapperEl} class={`relative w-full ${isOpen ? 'z-[70]' : ''}`}>
   {#if label}
     <span class="block font-medium text-[11px] text-base-content/70 mb-1">{label}</span>
   {/if}
@@ -50,40 +61,46 @@
     type="button"
     variant="outline"
     size="sm"
-    on:click={() => (isOpen = !isOpen)}
-    class="!w-full !flex !items-center !justify-between !px-2.5 !py-1.5 !h-auto !min-h-0 rounded-lg border-base-300 bg-base-100 text-xs hover:border-primary/50 font-normal"
+    on:click={toggleDropdown}
+    class="!w-full !flex !items-center !justify-between !px-2.5 !py-2 !h-auto !min-h-0 rounded-lg border-light bg-card text-main text-xs hover:border-primary/50 font-normal"
   >
-    <div class="flex items-center gap-2 truncate">
+    <div class="flex items-center gap-2 min-w-0">
       <div class="w-5 h-5 rounded flex items-center justify-center bg-primary/10 text-primary flex-shrink-0">
         <svelte:component this={resolveFeatureIcon(iconPreview)} size={13} />
       </div>
-      <span class="truncate font-medium">{selectedOpt?.label || value || 'Pilih ikon...'}</span>
+      <span class="truncate font-medium text-main">{selectedOpt?.label || value || 'Pilih ikon...'}</span>
     </div>
-    <ChevronDown size={14} class={`text-base-content/50 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+    <ChevronDown size={14} class={`text-secondary shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
   </Button>
 
   {#if isOpen}
     <!-- Backdrop to close -->
     <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-    <div class="fixed inset-0 z-40 bg-transparent" on:click={() => (isOpen = false)}></div>
+    <div class="fixed inset-0 z-[60] bg-transparent" on:click={() => (isOpen = false)}></div>
 
-    <!-- Dropdown Panel with Search -->
-    <div class="absolute left-0 right-0 top-full mt-1 z-50 p-2 rounded-xl bg-base-100 border border-base-300 shadow-xl space-y-1.5 animate-in fade-in zoom-in-95 duration-100">
+    <!-- Dropdown Panel with Search (Auto-flips upward when near bottom edge) -->
+    <div
+      class={`absolute left-0 z-[70] w-full min-w-[240px] p-2 rounded-xl bg-card border border-light shadow-2xl space-y-1.5 animate-fade-in-up ${
+        openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+      }`}
+      style="background-color: var(--color-card-base, #ffffff); opacity: 1;"
+    >
       <!-- Search Input for >5 options -->
       <div class="relative flex items-center">
-        <Search size={13} class="absolute left-2 text-base-content/40 pointer-events-none" />
+        <Search size={13} class="absolute left-2.5 text-muted pointer-events-none" />
         <input
           type="text"
           bind:value={searchQuery}
           placeholder="Cari ikon..."
-          class="input input-xs input-bordered w-full pl-7 text-[11px]"
+          class="w-full rounded-lg bg-nested border border-light text-main placeholder:text-muted pl-8 pr-2.5 py-1.5 text-xs focus:outline-none focus:border-primary"
+          style="background-color: var(--color-nested-base, #f1f5f9);"
         />
       </div>
 
       <!-- Icon Options List -->
-      <div class="max-h-48 overflow-y-auto space-y-0.5 pr-0.5">
+      <div class="max-h-52 overflow-y-auto space-y-0.5 pr-0.5 scrollbar-thin">
         {#if filteredOptions.length === 0}
-          <div class="text-[11px] text-center py-2 text-base-content/50">
+          <div class="text-xs text-center py-3 text-muted">
             Tidak ada ikon yang cocok
           </div>
         {:else}
@@ -94,14 +111,14 @@
               variant={isSelected ? 'primary' : 'ghost'}
               size="xs"
               on:click={() => handleSelect(opt.value)}
-              class={`!w-full !flex !items-center !justify-between !px-2 !py-1.5 !h-auto !min-h-0 rounded-lg text-xs text-left ${
+              class={`!w-full !flex !items-center !justify-between !px-2.5 !py-2 !h-auto !min-h-0 rounded-lg text-xs text-left ${
                 isSelected
                   ? 'font-semibold'
-                  : 'text-base-content hover:bg-base-200'
+                  : 'text-main hover:bg-nested'
               }`}
             >
-              <div class="flex items-center gap-2 truncate">
-                <div class={`w-5 h-5 rounded flex items-center justify-center flex-shrink-0 ${isSelected ? 'bg-white/20' : 'bg-base-200'}`}>
+              <div class="flex items-center gap-2 min-w-0">
+                <div class={`w-5 h-5 rounded flex items-center justify-center flex-shrink-0 ${isSelected ? 'bg-white/20 text-white' : 'bg-nested text-primary'}`}>
                   <svelte:component this={resolveFeatureIcon(opt.value)} size={13} />
                 </div>
                 <span class="truncate">{opt.label}</span>

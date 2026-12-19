@@ -45,6 +45,7 @@
 
   export let templates: TemplateItem[] = [];
   export let categories: Array<{ id: string; name: string }> = [];
+  export let products: Array<Record<string, unknown>> = [];
   export let selectedTemplateId: string = '';
   export let subdomain: string = '';
   export let storeName: string = '';
@@ -127,7 +128,12 @@
   );
 
   $: activeAddress = address || customization?.footer?.address || '';
-  $: activeStoreName = customization?.header?.logoText || storeName || subdomain || 'Toko UMKM';
+  $: customHeaderName = customization?.header?.logoText;
+  $: activeStoreName =
+    (customHeaderName && customHeaderName !== 'Toko UMKM' ? customHeaderName : '') ||
+    storeName ||
+    subdomain ||
+    'Toko UMKM';
 
   $: if (address && customization?.footer && customization.footer.address !== address) {
     customization.footer.address = address;
@@ -148,6 +154,7 @@
     subdomain: subdomain || 'toko',
     address: activeAddress,
     waNumber: waNumber || '',
+    logoUrl: customization?.header?.logoImageUrl || customization?.footer?.logoImageUrl || '',
     googleMapsUrl: canonicalMapsUrl || googleMapsUrl || customization?.maps?.branches?.[0]?.googleMapsUrl || '',
     branchMode: branchMode || customization?.maps?.branchMode || 'single',
     branches: (branches && branches.length > 0) ? branches : (customization?.maps?.branches || []),
@@ -171,10 +178,10 @@
 
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
     <!-- Left Section: Content Editor Controls (5 cols) -->
-    <div class="lg:col-span-5 flex flex-col justify-between h-[540px] space-y-3">
+    <div class="lg:col-span-5 flex flex-col justify-between h-[680px] lg:h-[760px] space-y-3">
       <div class="flex flex-col flex-1 min-h-0 space-y-3">
-        <!-- Tabs Selector Pills -->
-        <div class="flex items-center gap-1.5 p-1 bg-nested rounded-xl border border-light overflow-x-auto scrollbar-none shrink-0">
+        <!-- Tabs Selector Pills (Wrapped so all 7 sections stay visible) -->
+        <div class="flex flex-wrap items-center gap-1.5 p-1.5 bg-nested rounded-xl border border-light shrink-0">
           {#each TABS as tab}
             <button
               type="button"
@@ -260,10 +267,13 @@
         {finalMergedConfig}
         {activeStoreData}
         {categories}
+        products={products as never}
+        isLiveStorefront={isEdit}
         {subdomain}
         {mainDomain}
         {canvasCssVars}
         bind:previewViewMode
+        containerClass="h-[680px] lg:h-[760px]"
       />
     </div>
   </div>

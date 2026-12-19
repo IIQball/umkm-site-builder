@@ -207,6 +207,7 @@
       totalItems={filteredMutations.length}
       {pageSize}
       pageParam="mutPage"
+      autoUpdateUrl={false}
     />
   {/if}
 </Card>

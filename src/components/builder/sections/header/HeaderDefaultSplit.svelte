@@ -26,15 +26,15 @@
 
 <div
   id={`section-header-nav-${sectionId}`}
-  class={`header-nav-container w-full mx-auto flex items-center justify-between gap-4 box-border overflow-visible ${
-    activePreset === 'compact_inline' ? 'min-h-[56px] h-14' : 'min-h-[64px] h-16'
+  class={`header-nav-container w-full mx-auto flex items-center justify-between gap-2 sm:gap-4 box-border overflow-visible ${
+    activePreset === 'compact_inline' ? 'min-h-[56px] py-1.5' : 'min-h-[64px] py-2'
   }`}
   style="max-width: var(--theme-max-width, var(--active-max-width, 1200px)); padding-left: var(--active-safe-zone, var(--active-margin, 24px)); padding-right: var(--active-safe-zone, var(--active-margin, 24px)); border-bottom: 1px solid var(--color-border); font-family: var(--theme-font-body, inherit);"
 >
   <!-- Kolom 1 (Kiri) -->
-  <div class="flex items-center flex-shrink-0">
+  <div class="flex items-center min-w-0 flex-1 lg:flex-initial">
     {#if slot1 === 'logo'}
-      <div data-node="logo" class="flex items-center">
+      <div data-node="logo" class="flex items-center min-w-0 max-w-full">
         <HeaderLogo {props} {sectionId} {isActive} />
       </div>
     {:else if slot1 === 'nav_links'}

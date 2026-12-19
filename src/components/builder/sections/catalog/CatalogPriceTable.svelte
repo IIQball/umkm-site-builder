@@ -65,7 +65,7 @@
           <td class="p-4 text-secondary max-w-xs truncate hidden sm:table-cell">
             <div class="flex items-center gap-2">
               {#if product.badge}
-                <span class="text-[10px] font-heading font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0" style="background-color: var(--theme-secondary, var(--color-secondary)); color: var(--theme-secondary-text, var(--color-text-main)); font-size: var(--theme-text-caption, var(--text-caption-size, 10px)); font-weight: var(--theme-text-caption-weight, var(--text-caption-weight, 700));">
+                <span class="text-[10px] font-heading font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0" style="background-color: var(--theme-secondary, var(--color-secondary)); color: var(--catalog-badge-text-color, var(--theme-secondary-text, #0f172a)) !important; font-size: var(--theme-text-caption, var(--text-caption-size, 10px)); font-weight: var(--theme-text-caption-weight, var(--text-caption-weight, 700));">
                   {product.badge}
                 </span>
               {/if}

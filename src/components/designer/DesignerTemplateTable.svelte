@@ -264,6 +264,7 @@
       bind:currentPage={currentPage}
       totalItems={activeTotalItems}
       pageSize={activePageSize}
+      autoUpdateUrl={false}
     />
   {/if}
 </Card>

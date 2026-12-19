@@ -28,9 +28,16 @@
     body: 'var(--theme-text-body, var(--text-body-size, 16px))',
   };
 
+  $: mobileFontSize =
+    logoText.length > 24
+      ? 'clamp(11px, 3.2vw, 13px)'
+      : logoText.length > 16
+        ? 'clamp(12px, 3.6vw, 15px)'
+        : 'clamp(14px, 4vw, 17px)';
+
   $: textInlineStyle = [
     `color: ${nodeStyles.color || logoTextColor}`,
-    `font-size: ${nodeStyles.fontSize || typoTokenMap[logoTypographyToken] || 'var(--theme-text-h3, var(--text-h3-size, 20px))'}`,
+    `font-size: ${nodeStyles.fontSize || (isMobile ? mobileFontSize : (typoTokenMap[logoTypographyToken] || 'var(--theme-text-h3, var(--text-h3-size, 20px))'))}`,
     `font-weight: ${nodeStyles.fontWeight || 'var(--theme-text-h3-weight, var(--text-h3-weight, 700))'}`,
     nodeStyles.fontFamily ? `font-family: ${nodeStyles.fontFamily}` : 'font-family: var(--theme-font-heading, var(--font-heading, inherit))',
   ].filter(Boolean).join('; ');
@@ -57,7 +64,7 @@
   on:click={handleClick}
   on:keydown={handleKeyDown}
   style="border-radius: 8px;"
-  class={`flex items-center gap-2.5 transition-all select-none flex-shrink-0 ${
+  class={`flex items-center gap-2.5 transition-all select-none min-w-0 max-w-full ${
     !isActive
       ? ''
       : isNodeActive
@@ -91,7 +98,7 @@
   {#if logoType === 'text_only' || logoType === 'image_text'}
     <span
       style={textInlineStyle}
-      class={`tracking-tight leading-none truncate max-w-[240px] sm:max-w-[420px] ${
+      class={`tracking-tight leading-tight text-left break-words whitespace-normal min-w-0 max-w-full ${
         hideTextOnMobile && isMobile ? 'hidden' : 'inline-block'
       }`}
     >

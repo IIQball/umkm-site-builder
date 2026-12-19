@@ -2,7 +2,8 @@
   import { Check } from 'lucide-svelte'
   import { toast } from '@/lib/toast'
   import { DEFAULT_DEMO_WA_NUMBER, generateWhatsAppLink } from '@/lib/whatsapp'
-  import { Button, WhatsAppIcon } from '@/components/ui'
+  import Button from '@/components/ui/Button.svelte'
+  import WhatsAppIcon from '@/components/ui/WhatsAppIcon.svelte'
   import { openBugReportModal } from '@/components/common/bugReport.helpers'
 
   let email = ''

@@ -3,7 +3,7 @@ import DashboardLayout from "@/layouts/DashboardLayout.astro";
 import OnboardingWizard from "@/components/onboarding/OnboardingWizard.svelte";
 import { getAuthenticatedUser, canManageStore } from "@/lib/auth";
 import { getMaxStoreBranches } from "@/services/finance";
-import { canOnboardMerchant } from "@/services/stores";
+import { canOnboardMerchant, loadStoreProductsAndCategories } from "@/services/stores";
 import { db } from "@/db";
 import {
   stores,
@@ -87,6 +87,15 @@ if (storeIdParam) {
 
 const isEdit = !!store;
 const customization = (store?.customization as Record<string, unknown>) || {};
+
+let existingStoreProducts: Array<Record<string, unknown>> = [];
+let existingStoreCategories: Array<{ id: string; name: string; slug: string }> = [];
+if (store?.id) {
+  const loaded = await loadStoreProductsAndCategories(store.id);
+  existingStoreProducts = loaded.storeProducts as unknown as Array<Record<string, unknown>>;
+  existingStoreCategories = loaded.categories;
+}
+
 const managedByAdmin =
   store?.registeredBy && store.registrar
     ? { name: store.registrar.name }
@@ -107,6 +116,10 @@ const existingStoreData: ExistingStoreData | null = store
       waCheckoutTemplate: (customization.waCheckoutTemplate as string) || null,
       status: store.status,
       registeredByName: managedByAdmin?.name || null,
+      hasProducts: existingStoreProducts.length > 0,
+      hasProductCategories: existingStoreCategories.length > 0,
+      products: existingStoreProducts,
+      storeCategories: existingStoreCategories,
       customization: (store.customization as Record<string, unknown>) || null,
     }
   : null;

@@ -4,6 +4,7 @@
 
   export let avatar: string = '';
   export let videoUrl: string = '';
+  export let showVideo: boolean = false;
   export let onAvatarChange: (url: string) => void;
   export let onVideoChange: (url: string) => void;
 </script>
@@ -19,6 +20,7 @@
     compact={true}
   />
 
+  {#if showVideo}
   <!-- Video Testimonial Pembeli -->
   <VideoUploadDropzone
     {videoUrl}
@@ -27,4 +29,5 @@
     placeholderTitle="Unggah Video Ulasan Pelanggan"
     folder="templates"
   />
+  {/if}
 </div>

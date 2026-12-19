@@ -1,7 +1,10 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
   import { Bug, Info, Paperclip, Send, X } from 'lucide-svelte';
-  import { Button, Input, Modal, Textarea } from '@/components/ui';
+  import Button from '@/components/ui/Button.svelte';
+  import Input from '@/components/ui/Input.svelte';
+  import Modal from '@/components/ui/Modal.svelte';
+  import Textarea from '@/components/ui/Textarea.svelte';
   import { apiFetch, extractFieldErrors } from '@/lib/api/parse-response';
   import { toast } from '@/lib/toast';
   import type { BugReportSource } from '@/schemas/bug-report.schema';
@@ -270,27 +273,29 @@
   </form>
 
   <svelte:fragment slot="footer">
-    <Button
-      type="button"
-      variant="secondary"
-      size="md"
-      disabled={isSubmitting}
-      on:click={closeModal}
-      class="w-full sm:w-auto min-h-[44px]"
-    >
-      Batal
-    </Button>
-    <Button
-      type="submit"
-      form="pinoka-bug-report-form"
-      variant="primary"
-      size="md"
-      loading={isSubmitting}
-      disabled={isSubmitting}
-      class="w-full sm:w-auto min-h-[44px]"
-    >
-      <Send size={15} />
-      <span>{isSubmitting ? 'Mengirim...' : 'Kirim Laporan'}</span>
-    </Button>
+    <div class="grid grid-cols-2 gap-2.5 w-full sm:flex sm:w-auto sm:items-center sm:justify-end sm:gap-3">
+      <Button
+        type="button"
+        variant="secondary"
+        size="md"
+        disabled={isSubmitting}
+        on:click={closeModal}
+        class="w-full sm:w-auto min-h-[44px]"
+      >
+        Batal
+      </Button>
+      <Button
+        type="submit"
+        form="pinoka-bug-report-form"
+        variant="primary"
+        size="md"
+        loading={isSubmitting}
+        disabled={isSubmitting}
+        class="w-full sm:w-auto min-h-[44px]"
+      >
+        <Send size={15} />
+        <span>{isSubmitting ? 'Mengirim...' : 'Kirim Laporan'}</span>
+      </Button>
+    </div>
   </svelte:fragment>
 </Modal>

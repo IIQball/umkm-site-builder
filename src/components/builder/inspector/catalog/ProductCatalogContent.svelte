@@ -4,6 +4,7 @@
   import type { ProductItem } from '@/types';
   import { Button } from '@/components/ui';
   import { makeHandlePropChange } from '../content.helpers';
+  import { MAX_TITLE_WORDS, MAX_DESCRIPTION_WORDS, countWords, clampWords } from '@/lib/utils/text';
   import {
     DEFAULT_DEMO_PRODUCTS,
     DEFAULT_CATALOG_CATEGORIES,
@@ -118,12 +119,15 @@
 
   {#if elementOrder.includes('title')}
     <div>
-      <label for="catalog-title" class="block font-semibold text-xs text-base-content/80 mb-1">Judul Katalog (Title)</label>
+      <div class="flex items-center justify-between mb-1">
+        <label for="catalog-title" class="block font-semibold text-xs text-base-content/80">Judul Katalog (Title)</label>
+        <span class="text-2xs font-mono text-base-content/50">{countWords(String(section.props?.title ?? ''))}/{MAX_TITLE_WORDS} kata</span>
+      </div>
       <input
         id="catalog-title"
         type="text"
         value={section.props?.title ?? ''}
-        on:input={(e) => handlePropChange('title', e.currentTarget.value)}
+        on:input={(e) => handlePropChange('title', clampWords(e.currentTarget.value, MAX_TITLE_WORDS))}
         class="w-full px-2.5 py-1.5 text-xs bg-base-200/50 border border-base-300 rounded-md text-base-content focus:outline-none focus:border-primary"
         placeholder="Katalog Produk Pilihan"
       />
@@ -132,16 +136,28 @@
 
   {#if elementOrder.includes('subtitle')}
     <div>
-      <label for="catalog-subtitle" class="block font-semibold text-xs text-base-content/80 mb-1">Subjudul (Subtitle)</label>
+      <div class="flex items-center justify-between mb-1">
+        <label for="catalog-subtitle" class="block font-semibold text-xs text-base-content/80">Subjudul (Subtitle)</label>
+        <span class="text-2xs font-mono text-base-content/50">{countWords(subtitle)}/{MAX_DESCRIPTION_WORDS} kata</span>
+      </div>
       <textarea
         id="catalog-subtitle"
         value={subtitle}
-        on:input={(e) => handlePropChange('subtitle', e.currentTarget.value)}
-        rows="2"
-        class="w-full px-2.5 py-1.5 text-xs bg-base-200/50 border border-base-300 rounded-md text-base-content focus:outline-none focus:border-primary resize-y"
+        on:input={(e) => handlePropChange('subtitle', clampWords(e.currentTarget.value, MAX_DESCRIPTION_WORDS))}
+        rows="3"
+        class="w-full px-2.5 py-1.5 text-xs bg-base-200/50 border border-base-300 rounded-md text-base-content focus:outline-none focus:border-primary resize-y leading-relaxed"
         placeholder="Pilih produk terbaik kami dengan jaminan mutu dan kemudahan pemesanan"></textarea>
     </div>
   {/if}
+
+  <!-- Warna Teks Badge Produk (Background default mengikuti warna sekunder) -->
+  <div class="flex items-center justify-between gap-2 p-2.5 bg-base-200/40 border border-base-300 rounded-lg">
+    <label for="catalog-badge-text-color" class="text-xs font-semibold text-base-content/80">Warna Teks Badge Produk</label>
+    <div class="flex items-center gap-1.5">
+      <input id="catalog-badge-text-color" type="color" value={/^#[0-9a-fA-F]{6}$/.test(String(section.props?.badgeTextColor || '')) ? String(section.props?.badgeTextColor) : '#0f172a'} on:input={(e) => handlePropChange('badgeTextColor', e.currentTarget.value)} class="w-7 h-7 rounded border border-base-300 cursor-pointer bg-transparent p-0.5" aria-label="Pilih warna teks badge produk" />
+      <input type="text" value={String(section.props?.badgeTextColor || '#0f172a')} on:change={(e) => handlePropChange('badgeTextColor', e.currentTarget.value.trim())} class="w-20 px-1.5 py-1 text-2xs font-mono bg-base-100 border border-base-300 rounded text-base-content uppercase" aria-label="Kode hex warna teks badge produk" />
+    </div>
+  </div>
 
   <!-- Slot Tambahan Sesuai Layout Preset Aktif -->
   {#if elementOrder.includes('catalog_timer')}

@@ -91,7 +91,7 @@
               type="text"
               value={cat.name}
               on:input={(e) => handleUpdate(idx, 'name', e.currentTarget.value)}
-              class="input input-bordered input-sm min-h-[38px] h-9.5 text-xs rounded-xl w-full"
+              class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all min-h-[38px] h-9.5 text-xs rounded-xl w-full"
               placeholder="cth. Makanan"
             />
           </div>
@@ -102,7 +102,7 @@
               type="text"
               value={cat.description ?? ''}
               on:input={(e) => handleUpdate(idx, 'description', e.currentTarget.value)}
-              class="input input-bordered input-sm min-h-[38px] h-9.5 text-xs rounded-xl w-full"
+              class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all min-h-[38px] h-9.5 text-xs rounded-xl w-full"
               placeholder="cth. Snack & Kuliner"
             />
           </div>

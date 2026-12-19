@@ -87,8 +87,9 @@
   $: paddingBottom = toPx(styles?.paddingBottom, '48px');
   $: paddingLeft = toPx(styles?.paddingLeft, 'var(--active-safe-zone, var(--active-margin, 32px))');
   $: paddingRight = toPx(styles?.paddingRight, 'var(--active-safe-zone, var(--active-margin, 32px))');
+  $: badgeTextColor = (props?.badgeTextColor as string) || '';
   $: customBgColor = styles?.bgColorToken ? `var(--theme-${styles.bgColorToken === 'textPrimary' ? 'text-primary' : styles.bgColorToken === 'textMuted' ? 'text-muted' : styles.bgColorToken})` : styles?.backgroundColor;
-  $: sectionBgStyle = customBgColor ? `background-color: ${customBgColor};` : 'background-color: var(--color-bg-base);';
+  $: sectionBgStyle = `${customBgColor ? `background-color: ${customBgColor};` : 'background-color: var(--color-bg-base);'}${badgeTextColor ? ` --catalog-badge-text-color: ${badgeTextColor}; --theme-secondary-text: ${badgeTextColor};` : ''}`;
 
   const addConfiguredItemToCart = (
     product: ProductItem,
@@ -118,8 +119,11 @@
     toast.success(`${product.name} dimasukkan ke keranjang`);
   };
 
+  const hasMultipleImages = (product: ProductItem) =>
+    Array.isArray(product.imageUrls) && product.imageUrls.filter(Boolean).length > 1;
+
   const handleAddToCart = (product: ProductItem) => {
-    if (!product.variants || product.variants.length === 0) {
+    if ((!product.variants || product.variants.length === 0) && !hasMultipleImages(product)) {
       addConfiguredItemToCart(product);
       return;
     }

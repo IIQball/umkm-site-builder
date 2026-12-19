@@ -93,6 +93,7 @@ export interface StoreContentCustomization {
     tagline: string;
     storeHours?: string;
     address: string;
+    whatsappNumber?: string;
     copyrightText?: string;
   };
 }
@@ -115,6 +116,8 @@ export interface ExistingStoreData {
   branches?: StoreBranchItem[];
   hasProducts?: boolean;
   hasProductCategories?: boolean;
+  products?: Array<Record<string, unknown>>;
+  storeCategories?: Array<{ id: string; name: string; slug: string }>;
   customization?: Record<string, unknown> | null;
 }
 

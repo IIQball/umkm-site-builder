@@ -126,11 +126,11 @@
       <label for="so-sub" class="block text-[11px] font-semibold text-base-content/80 mb-1">Deskripsi Subjudul</label>
       <textarea
         id="so-sub"
-        rows="2"
+        rows="3"
         value={communitySubtitle}
         on:input={(e) => onPropChange('communitySubtitle', e.currentTarget.value)}
         placeholder="Ikuti info pembaruan menu harian dan promo menarik..."
-        class="w-full px-2.5 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y focus:outline-none focus:border-primary"
+        class="w-full px-2.5 py-2 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y min-h-[84px] leading-relaxed focus:outline-none focus:border-primary"
       ></textarea>
     </div>
   </div>

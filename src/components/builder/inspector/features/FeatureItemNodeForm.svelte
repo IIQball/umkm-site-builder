@@ -5,6 +5,16 @@
   import { ITEM_IMAGE_FEATURE_PRESETS } from '../../sections/features/features.helpers';
   import SearchableIconDropdown from '../SearchableIconDropdown.svelte';
   import ImageUploadDropzone from '../ImageUploadDropzone.svelte';
+  import { validateSafeExternalUrl } from '@/lib/utils/text';
+
+  let linkUrlError = '';
+  function handleLinkBlur(raw: string) {
+    if (!raw.trim()) { linkUrlError = ''; return; }
+    const res = validateSafeExternalUrl(raw);
+    if (!res.ok) { linkUrlError = res.error || 'Tautan tidak aman.'; return; }
+    linkUrlError = '';
+    if (res.normalized !== raw) updateItemField('linkUrl', res.normalized);
+  }
 
   export let section: TemplateSection;
   export let nodeId: string;
@@ -143,9 +153,13 @@
       id="feat-item-link"
       type="text"
       value={currentItem.linkUrl || ''}
-      on:input={(e) => updateItemField('linkUrl', e.currentTarget.value)}
-      class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg focus:outline-none focus:border-primary text-xs"
+      on:input={(e) => { linkUrlError = ''; updateItemField('linkUrl', e.currentTarget.value); }}
+      on:blur={(e) => handleLinkBlur(e.currentTarget.value)}
+      class="w-full px-3 py-1.5 bg-base-200/50 border rounded-lg focus:outline-none focus:border-primary text-xs {linkUrlError ? 'border-error' : 'border-base-300'}"
       placeholder="https://... atau #catalog"
     />
+    {#if linkUrlError}
+      <span class="block text-2xs text-error mt-0.5">{linkUrlError}</span>
+    {/if}
   </div>
 </div>

@@ -6,10 +6,28 @@
   import { normalizeWhatsAppNumber } from '@/lib/whatsapp';
   import FooterNavLinksForm from './FooterNavLinksForm.svelte';
   import FooterSocialsForm from './FooterSocialsForm.svelte';
+  import HeroCtaLinkSelect from '../hero/HeroCtaLinkSelect.svelte';
+  import { MAX_TITLE_WORDS, MAX_DESCRIPTION_WORDS, countWords, clampWords, validateSafeExternalUrl } from '@/lib/utils/text';
 
   export let section: TemplateSection;
   export let nodeId: string | null = null;
   export let onPropChange: (prop: string, val: unknown) => void;
+
+  let footerMapError = '';
+  function handleFooterMapBlur(e: Event) {
+    const raw = (e.currentTarget as HTMLInputElement).value;
+    if (!raw.trim() || (!/^(https?:|javascript:|data:|vbscript:|file:)/i.test(raw.trim()) && !raw.includes('.'))) {
+      footerMapError = '';
+      return;
+    }
+    const res = validateSafeExternalUrl(raw);
+    if (!res.ok) {
+      footerMapError = res.error || 'Tautan tidak aman.';
+      return;
+    }
+    footerMapError = '';
+    if (res.normalized !== raw) onPropChange('googleMapsUrl', res.normalized);
+  }
 
   const handleWaChange = (val: string) => {
     const cleaned = normalizeWhatsAppNumber(val);
@@ -81,18 +99,21 @@
         </div>
       {/if}
       <div>
-        <label for="b-tagline" class="block text-xs font-semibold text-base-content/70 mb-1">Deskripsi / Tagline Toko</label>
+        <div class="flex items-center justify-between mb-1">
+          <label for="b-tagline" class="block text-xs font-semibold text-base-content/70">Deskripsi / Tagline Toko</label>
+          <span class="text-2xs font-mono text-base-content/50">{countWords(tagline)}/{MAX_DESCRIPTION_WORDS} kata</span>
+        </div>
         <textarea
           id="b-tagline"
-          rows="2"
+          rows="3"
           value={tagline}
           on:input={(e) => {
-            const v = e.currentTarget.value;
+            const v = clampWords(e.currentTarget.value, MAX_DESCRIPTION_WORDS);
             onPropChange('tagline', v);
             onPropChange('description', v);
           }}
           placeholder="Pelopor kuliner khas nusantara..."
-          class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y"
+          class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y leading-relaxed"
         ></textarea>
       </div>
     </div>
@@ -116,7 +137,7 @@
       </div>
       <div>
         <label for="c-addr" class="block text-xs font-semibold text-base-content/70 mb-1">Alamat Fisik</label>
-        <textarea id="c-addr" rows="2" value={address} on:input={(e) => onPropChange('address', e.currentTarget.value)} placeholder="Jl. Raya Sukowati No. 42..." class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y"></textarea>
+        <textarea id="c-addr" rows="3" value={address} on:input={(e) => onPropChange('address', e.currentTarget.value)} placeholder="Jl. Raya Sukowati No. 42..." class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y min-h-[84px] leading-relaxed"></textarea>
       </div>
       <div>
         <label for="c-hrs" class="block text-xs font-semibold text-base-content/70 mb-1">Jam Operasional</label>
@@ -129,15 +150,17 @@
         </div>
       {/if}
       {#if activePreset === 'boxed_card_footer'}
-        <div class="grid grid-cols-2 gap-2 pt-1">
+        <div class="space-y-2 pt-1">
           <div>
             <label for="b-cta1-t" class="block text-xs font-semibold text-base-content/70 mb-1">Teks CTA 1</label>
-            <input id="b-cta1-t" type="text" value={boxedPrimaryCtaText} on:input={(e) => onPropChange('boxedPrimaryCtaText', e.currentTarget.value)} placeholder="Katalog Resmi" class="w-full px-2 py-1 bg-base-200/50 border border-base-300 rounded-lg text-xs" />
+            <input id="b-cta1-t" type="text" value={boxedPrimaryCtaText} on:input={(e) => onPropChange('boxedPrimaryCtaText', e.currentTarget.value)} placeholder="Katalog Resmi" class="w-full px-2 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs" />
           </div>
-          <div>
-            <label for="b-cta1-l" class="block text-xs font-semibold text-base-content/70 mb-1">Link CTA 1</label>
-            <input id="b-cta1-l" type="text" value={boxedPrimaryCtaLink} on:input={(e) => onPropChange('boxedPrimaryCtaLink', e.currentTarget.value)} placeholder="#products" class="w-full px-2 py-1 bg-base-200/50 border border-base-300 rounded-lg text-xs" />
-          </div>
+          <HeroCtaLinkSelect
+            id="b-cta1-l"
+            label="Link CTA 1"
+            value={boxedPrimaryCtaLink || '#produk'}
+            onChange={(val) => onPropChange('boxedPrimaryCtaLink', val)}
+          />
         </div>
         <div>
           <label for="b-cta2-t" class="block text-xs font-semibold text-base-content/70 mb-1">Teks CTA 2</label>
@@ -153,12 +176,18 @@
     <div class="space-y-3">
       <h4 class="text-xs font-bold uppercase tracking-wider text-base-content/60">Banner Floating CTA</h4>
       <div>
-        <label for="fl-title" class="block text-xs font-semibold text-base-content/70 mb-1">Judul Penawaran</label>
-        <input id="fl-title" type="text" value={floatingCtaTitle} on:input={(e) => onPropChange('floatingCtaTitle', e.currentTarget.value)} placeholder="Ingin Pesan Menu Katering?" class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs" />
+        <div class="flex items-center justify-between mb-1">
+          <label for="fl-title" class="block text-xs font-semibold text-base-content/70">Judul Penawaran</label>
+          <span class="text-2xs font-mono text-base-content/50">{countWords(floatingCtaTitle)}/{MAX_TITLE_WORDS} kata</span>
+        </div>
+        <input id="fl-title" type="text" value={floatingCtaTitle} on:input={(e) => onPropChange('floatingCtaTitle', clampWords(e.currentTarget.value, MAX_TITLE_WORDS))} placeholder="Ingin Pesan Menu Katering?" class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs" />
       </div>
       <div>
-        <label for="fl-sub" class="block text-xs font-semibold text-base-content/70 mb-1">Subjudul</label>
-        <textarea id="fl-sub" rows="2" value={floatingCtaSubtitle} on:input={(e) => onPropChange('floatingCtaSubtitle', e.currentTarget.value)} class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y"></textarea>
+        <div class="flex items-center justify-between mb-1">
+          <label for="fl-sub" class="block text-xs font-semibold text-base-content/70">Subjudul</label>
+          <span class="text-2xs font-mono text-base-content/50">{countWords(floatingCtaSubtitle)}/{MAX_DESCRIPTION_WORDS} kata</span>
+        </div>
+        <textarea id="fl-sub" rows="3" value={floatingCtaSubtitle} on:input={(e) => onPropChange('floatingCtaSubtitle', clampWords(e.currentTarget.value, MAX_DESCRIPTION_WORDS))} class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y leading-relaxed"></textarea>
       </div>
       <div>
         <label for="fl-btn" class="block text-xs font-semibold text-base-content/70 mb-1">Teks Tombol</label>
@@ -179,7 +208,7 @@
       </div>
       <div>
         <label for="nl-s" class="block text-xs font-semibold text-base-content/70 mb-1">Subjudul</label>
-        <textarea id="nl-s" rows="2" value={newsletterSubtitle} on:input={(e) => onPropChange('newsletterSubtitle', e.currentTarget.value)} class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y"></textarea>
+        <textarea id="nl-s" rows="3" value={newsletterSubtitle} on:input={(e) => onPropChange('newsletterSubtitle', e.currentTarget.value)} class="w-full px-3 py-2 bg-base-200/50 border border-base-300 rounded-lg text-xs resize-y min-h-[84px] leading-relaxed"></textarea>
       </div>
       <div>
         <label for="nl-bt" class="block text-xs font-semibold text-base-content/70 mb-1">Teks Tombol Form</label>
@@ -205,7 +234,10 @@
       <h4 class="text-xs font-bold uppercase tracking-wider text-base-content/60">Peta Mini Lokasi</h4>
       <div>
         <label for="m-url" class="block text-xs font-semibold text-base-content/70 mb-1">URL Google Maps / Query</label>
-        <input id="m-url" type="text" value={googleMapsUrl} on:input={(e) => onPropChange('googleMapsUrl', e.currentTarget.value)} placeholder="https://maps.google.com/maps?q=..." class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs" />
+        <input id="m-url" type="text" value={googleMapsUrl} on:input={(e) => { footerMapError = ''; onPropChange('googleMapsUrl', e.currentTarget.value); }} on:blur={handleFooterMapBlur} placeholder="https://maps.google.com/maps?q=..." class="w-full px-3 py-1.5 bg-base-200/50 border rounded-lg text-xs font-mono {footerMapError ? 'border-error' : 'border-base-300'}" />
+        {#if footerMapError}
+          <span class="block text-2xs text-error mt-0.5">{footerMapError}</span>
+        {/if}
       </div>
     </div>
 

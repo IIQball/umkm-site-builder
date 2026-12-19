@@ -79,7 +79,7 @@
       <label class="font-semibold text-xs text-base-content" for="cat-header-sub">Deskripsi Subjudul</label>
       <textarea
         id="cat-header-sub"
-        rows="2"
+        rows="3"
         value={subtitle}
         on:input={(e) => onPropChange('subtitle', e.currentTarget.value)}
         class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs"
@@ -204,7 +204,7 @@
       <label class="font-semibold text-xs text-base-content" for="prod-edit-desc">Deskripsi Singkat</label>
       <textarea
         id="prod-edit-desc"
-        rows="2"
+        rows="3"
         value={currentProduct?.description || ''}
         on:input={(e) => updateProductField('description', e.currentTarget.value)}
         class="w-full px-3 py-1.5 bg-base-200/50 border border-base-300 rounded-lg text-xs"

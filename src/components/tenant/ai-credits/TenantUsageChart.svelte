@@ -15,6 +15,7 @@
   } from './tenantUsageChart.helpers';
 
   export let initialData: UsageResponseData | null = null;
+  export let showSummaryCards: boolean = true;
 
   let points: DailyPoint[] = initialData?.points ?? [];
   let summary: UsageSummary = initialData?.summary ?? {
@@ -143,6 +144,7 @@
   </div>
 
   <!-- Metric Summary via UI StatCard Components -->
+  {#if showSummaryCards}
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     <StatCard
       label="Pemakaian 7 Hari"
@@ -181,6 +183,7 @@
       footerText={summary.highestUsageDay ? summary.highestUsageDay.label : 'Belum ada'}
     />
   </div>
+  {/if}
 
   <!-- Bar Chart Canvas via ApexCharts -->
   <div class="pt-2">

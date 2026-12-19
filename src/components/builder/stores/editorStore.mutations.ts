@@ -160,6 +160,7 @@ export function applyDeleteNode(
           : [...DEFAULT_DEMO_PRODUCTS];
         const idx = parseInt(nodeId.replace(/^(product_item_|item_)/, ''), 10);
         if (!isNaN(idx)) currentProps.products = productsList.filter((_, i) => i !== idx);
+        else currentProps.products = productsList.filter((p) => (p as { id?: string })?.id !== nodeId);
       } else if (s.type === 'testimonials') {
         const testisArray = Array.isArray(currentProps.testimonials) && currentProps.testimonials.length > 0
           ? [...currentProps.testimonials]

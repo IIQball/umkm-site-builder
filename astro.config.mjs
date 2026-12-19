@@ -90,10 +90,13 @@ export default defineConfig({
         transform(code, id) {
           if (id.includes('.css') || id.includes('global.css') || id.includes('type=style')) {
             if (code.includes('margin-top') && code.includes('transition-property')) {
-              return code.replaceAll('transition-property: transform, margin-top', 'transition-property: transform');
+              const next = code.replaceAll('transition-property: transform, margin-top', 'transition-property: transform');
+              if (next !== code) {
+                return { code: next, map: { mappings: '' } };
+              }
             }
           }
-          return code;
+          return null;
         },
       },
     ],

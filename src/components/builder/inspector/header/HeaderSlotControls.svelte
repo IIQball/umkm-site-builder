@@ -4,6 +4,7 @@
   import type { TemplateSection } from '@/schemas';
   import { editorStore } from '../../stores/editorStore';
   import { getSectionNodes } from '../../layer/layerPanel.helpers';
+  import { canDeleteNode } from '../../layer/addNode.helpers';
   import { getHeaderSupportedSlots } from '../../sections/header/headerLayout.helpers';
 
   export let section: TemplateSection;
@@ -46,6 +47,7 @@
     {#each activeNodes as node (node.id)}
       <div class="flex items-center justify-between p-2 rounded-lg bg-base-200/50 border border-base-300 text-xs">
         <span class="font-medium text-base-content">{node.name}</span>
+        {#if canDeleteNode(section, node.id, activeNodes.length)}
         <Button
           type="button"
           variant="ghost"
@@ -57,6 +59,7 @@
         >
           <Trash2 size={12} />
         </Button>
+        {/if}
       </div>
     {/each}
 

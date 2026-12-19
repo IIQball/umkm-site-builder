@@ -84,6 +84,6 @@
 </Table>
 
 {#if invitations.length > 0}
-  <Pagination bind:currentPage totalItems={invitations.length} {pageSize} />
+  <Pagination bind:currentPage totalItems={invitations.length} {pageSize} autoUpdateUrl={false} />
 {/if}
 

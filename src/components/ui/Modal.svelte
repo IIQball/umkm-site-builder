@@ -65,7 +65,7 @@
     role="presentation"
   >
     <div
-      class="w-full p-0 max-h-[calc(100vh-3rem)] flex flex-col bg-card border border-light rounded-3xl shadow-2xl overflow-hidden relative text-main my-auto {sizeStyles[size] || sizeStyles.md} {className}"
+      class="w-full p-0 max-h-[calc(100vh-3rem)] flex flex-col bg-card border border-light rounded-3xl shadow-2xl overflow-hidden relative z-10 text-main my-auto {sizeStyles[size] || sizeStyles.md} {className}"
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? 'modal-title' : undefined}
@@ -132,10 +132,12 @@
       {/if}
     </div>
 
-    <!-- daisyUI Modal Backdrop -->
+    <!-- Modal Backdrop -->
     {#if closeOnBackdrop}
-      <form method="dialog" class="modal-backdrop">
-        <button type="button" on:click={handleClose} class="cursor-default outline-none">close</button>
+      <form method="dialog" class="fixed inset-0 z-0">
+        <button type="button" on:click={handleClose} aria-label="Tutup dialog" class="w-full h-full cursor-default outline-none bg-transparent border-0">
+          <span class="sr-only">Tutup dialog</span>
+        </button>
       </form>
     {/if}
   </div>

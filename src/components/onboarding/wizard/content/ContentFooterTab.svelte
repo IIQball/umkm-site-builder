@@ -13,6 +13,7 @@
 <script lang="ts">
   import { Info } from 'lucide-svelte';
   import { FOOTER_PRESET_SLOTS } from '@/components/builder/sections/footer/footerLayout.helpers';
+  import { MAX_DESCRIPTION_WORDS, countWords, clampWords } from './contentCustomization.helpers';
   import type { StoreContentCustomization } from '../../onboarding.types';
 
   export let customization: StoreContentCustomization;
@@ -21,23 +22,61 @@
 
   $: slots = FOOTER_PRESET_SLOTS[layoutPreset] || [];
   $: hasStoreHours = slots.includes('footer_contact') || slots.includes('footer_status_badge') || layoutPreset === 'multi_column';
+  $: hasContactFields = slots.includes('footer_contact') || slots.includes('footer_cta') || slots.includes('footer_map') || layoutPreset === 'multi_column' || layoutPreset === 'split_map_footer';
 </script>
 
 <div class="space-y-4 text-left">
   <!-- Tagline Toko -->
   <div>
-    <label for="footer-tagline-input" class="block text-xs font-bold text-main font-heading mb-1.5">
-      Tagline / Slogan Footer
-    </label>
+    <div class="flex items-center justify-between mb-1.5">
+      <label for="footer-tagline-input" class="block text-xs font-bold text-main font-heading">
+        Tagline / Slogan Footer
+      </label>
+      <span class="text-2xs font-mono text-muted">{countWords(customization.footer.tagline)}/{MAX_DESCRIPTION_WORDS} kata</span>
+    </div>
     <textarea
       id="footer-tagline-input"
-      bind:value={customization.footer.tagline}
-      on:input={() => onUpdate?.()}
-      rows="2"
+      value={customization.footer.tagline}
+      on:input={(e) => {
+        customization.footer.tagline = clampWords(e.currentTarget.value);
+        onUpdate?.();
+      }}
+      rows="4"
       placeholder="Slogan atau deskripsi singkat toko di bagian footer..."
-      class="w-full bg-card text-main border border-light rounded-xl p-3 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-none leading-relaxed"
+      class="w-full bg-card text-main border border-light rounded-xl p-3 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-y min-h-[96px] leading-relaxed"
     ></textarea>
   </div>
+
+  <!-- Alamat & WhatsApp Footer (Opsional) -->
+  {#if hasContactFields}
+    <div>
+      <label for="footer-address-input" class="block text-xs font-bold text-main font-heading mb-1.5">
+        Alamat Footer (Opsional)
+      </label>
+      <textarea
+        id="footer-address-input"
+        bind:value={customization.footer.address}
+        on:input={() => onUpdate?.()}
+        rows="2"
+        placeholder="Kosongkan untuk memakai alamat profil toko, atau isi alamat khusus footer..."
+        class="w-full bg-card text-main border border-light rounded-xl p-3 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-y leading-relaxed"
+      ></textarea>
+    </div>
+
+    <div>
+      <label for="footer-wa-input" class="block text-xs font-bold text-main font-heading mb-1.5">
+        Nomor WhatsApp Footer (Opsional)
+      </label>
+      <input
+        id="footer-wa-input"
+        type="tel"
+        bind:value={customization.footer.whatsappNumber}
+        on:input={() => onUpdate?.()}
+        placeholder="Contoh: 081234567890"
+        class="w-full bg-card text-main border border-light rounded-xl px-3 py-2 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+      />
+    </div>
+  {/if}
 
   <!-- Jam Operasional -->
   {#if hasStoreHours}

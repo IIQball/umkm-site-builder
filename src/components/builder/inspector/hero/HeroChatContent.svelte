@@ -95,7 +95,7 @@
               id="chat-sender-{i}"
               value={msg.sender}
               on:change={(e) => updateMessage(i, 'sender', e.currentTarget.value as 'in' | 'out')}
-              class="select select-bordered select-xs w-full"
+              class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all w-full"
             >
               <option value="in">Kiri (Balon Penerima / Pelanggan)</option>
               <option value="out">Kanan (Balon Pengirim / Admin Toko)</option>
@@ -109,7 +109,7 @@
               type="text"
               value={msg.time || '11:15'}
               on:input={(e) => updateMessage(i, 'time', e.currentTarget.value)}
-              class="input input-bordered input-sm min-h-[38px] h-9.5 text-xs rounded-xl w-full font-mono text-center"
+              class="px-3 py-2 min-h-[38px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all min-h-[38px] h-9.5 text-xs rounded-xl w-full font-mono text-center"
               placeholder="11:15"
             />
           </div>
@@ -119,10 +119,10 @@
           <label for="chat-text-{i}" class="block text-[10px] text-base-content/60 mb-0.5">Teks Pesan</label>
           <textarea
             id="chat-text-{i}"
-            rows="2"
+            rows="3"
             value={msg.text}
             on:input={(e) => updateMessage(i, 'text', e.currentTarget.value)}
-            class="textarea textarea-bordered textarea-sm text-xs rounded-xl w-full resize-none"
+            class="px-3 py-2.5 min-h-[88px] bg-base-100 border border-base-300 rounded-xl text-xs text-base-content placeholder:text-base-content/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-y leading-relaxed text-xs rounded-xl w-full resize-none"
             placeholder="Ketik isi pesan WhatsApp..."
           ></textarea>
         </div>

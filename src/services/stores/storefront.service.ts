@@ -34,6 +34,55 @@ export function detectMobileViewport(userAgent: string, secChUaMobile: string | 
   return isMobile ? 'mobile' : 'desktop';
 }
 
+export async function loadStoreProductsAndCategories(storeId: string): Promise<{
+  storeProducts: ProductItem[];
+  categories: Array<{ id: string; name: string; slug: string }>;
+}> {
+  const [dbProducts, dbCategories] = await Promise.all([
+    db.query.products.findMany({
+      where: and(
+        eq(products.storeId, storeId),
+        eq(products.isAvailable, true),
+        isNull(products.deletedAt)
+      ),
+      with: { category: true },
+      orderBy: [sql`${products.sortOrder} ASC`],
+    }),
+    db.query.storeCategories.findMany({
+      where: and(eq(storeCategories.storeId, storeId), isNull(storeCategories.deletedAt)),
+    }),
+  ]);
+
+  const storeProducts: ProductItem[] = dbProducts.map((p) => {
+    const resolvedImage = firstProductImageUrl(p.imageUrls);
+    return {
+      id: p.id,
+      name: p.name,
+      price: Number(p.basePrice || 0),
+      basePrice: Number(p.basePrice || 0),
+      image: resolvedImage,
+      imageUrl: resolvedImage,
+      imageUrls: Array.isArray(p.imageUrls) ? (p.imageUrls as string[]) : [],
+      description: p.description || '',
+      variants: deserializeVariants(p.variants),
+      category: p.category
+        ? { id: p.category.id, name: p.category.name, slug: p.category.slug }
+        : null,
+      categoryName: p.category?.name || null,
+      badge: p.isAvailable ? undefined : 'Habis',
+      sortOrder: p.sortOrder ?? undefined,
+    };
+  });
+
+  const categories = dbCategories.map((c) => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+  }));
+
+  return { storeProducts, categories };
+}
+
 export async function loadStorefrontBySubdomain(
   rawSubdomain: string,
   userAgent = '',
@@ -64,48 +113,10 @@ export async function loadStorefrontBySubdomain(
     return null;
   }
 
-  const [dbProducts, dbCategories, canonicalMapsUrl] = await Promise.all([
-    db.query.products.findMany({
-      where: and(
-        eq(products.storeId, store.id),
-        eq(products.isAvailable, true),
-        isNull(products.deletedAt)
-      ),
-      with: { category: true },
-      orderBy: [sql`${products.sortOrder} ASC`],
-    }),
-    db.query.storeCategories.findMany({
-      where: and(eq(storeCategories.storeId, store.id), isNull(storeCategories.deletedAt)),
-    }),
+  const [{ storeProducts, categories }, canonicalMapsUrl] = await Promise.all([
+    loadStoreProductsAndCategories(store.id),
     resolveGoogleMapsUrl(store.googleMapsUrl),
   ]);
-
-  const storeProducts: ProductItem[] = dbProducts.map((p) => {
-    const resolvedImage = firstProductImageUrl(p.imageUrls);
-    return {
-      id: p.id,
-      name: p.name,
-      price: Number(p.basePrice || 0),
-      basePrice: Number(p.basePrice || 0),
-      image: resolvedImage,
-      imageUrl: resolvedImage,
-      imageUrls: Array.isArray(p.imageUrls) ? (p.imageUrls as string[]) : [],
-      description: p.description || '',
-      variants: deserializeVariants(p.variants),
-      category: p.category
-        ? { id: p.category.id, name: p.category.name, slug: p.category.slug }
-        : null,
-      categoryName: p.category?.name || null,
-      badge: p.isAvailable ? undefined : 'Habis',
-      sortOrder: p.sortOrder ?? undefined,
-    };
-  });
-
-  const categories = dbCategories.map((c) => ({
-    id: c.id,
-    name: c.name,
-    slug: c.slug,
-  }));
 
   const normalizedConfig = migrateTemplateConfig(store.template?.config);
   const storeCustomization = asRecord(store.customization);
@@ -123,6 +134,15 @@ export async function loadStorefrontBySubdomain(
       : [];
 
   const headerSection = normalizedConfig.sections?.find((s) => s.type === 'header_announcement');
+  const customSections = Array.isArray(storeCustomization.sections)
+    ? (storeCustomization.sections as Array<Record<string, unknown>>)
+    : [];
+  const customHeaderProps = asRecord(
+    customSections.find((s) => s?.type === 'header_announcement')?.props
+  );
+  const customFooterProps = asRecord(
+    customSections.find((s) => s?.type === 'footer')?.props
+  );
   const templateLogoUrl =
     typeof headerSection?.props?.logoImageUrl === 'string'
       ? headerSection.props.logoImageUrl
@@ -130,6 +150,8 @@ export async function loadStorefrontBySubdomain(
   const activeLogoUrl =
     (typeof storeCustomization.logoUrl === 'string' && storeCustomization.logoUrl) ||
     (typeof headerCustomization.logoImageUrl === 'string' && headerCustomization.logoImageUrl) ||
+    (typeof customHeaderProps.logoImageUrl === 'string' && customHeaderProps.logoImageUrl) ||
+    (typeof customFooterProps.logoImageUrl === 'string' && customFooterProps.logoImageUrl) ||
     templateLogoUrl ||
     null;
 

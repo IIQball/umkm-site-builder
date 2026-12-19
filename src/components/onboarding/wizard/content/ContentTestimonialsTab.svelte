@@ -13,6 +13,7 @@
 <script lang="ts">
   import { Plus, Trash2, ChevronUp, ChevronDown, Star } from 'lucide-svelte';
   import { Button } from '@/components/ui';
+  import { MAX_TITLE_WORDS, MAX_DESCRIPTION_WORDS, countWords, clampWords } from './contentCustomization.helpers';
   import type { StoreContentCustomization, StoreTestimonialItem } from '../../onboarding.types';
 
   export let customization: StoreContentCustomization;
@@ -88,30 +89,36 @@
   <!-- Section Header Info -->
   <div class="space-y-3 pb-3 border-b border-light">
     <div>
-      <label for="testi-heading-input" class="block text-xs font-bold text-main font-heading mb-1.5">
-        Judul Section Ulasan
-      </label>
+      <div class="flex items-center justify-between mb-1.5">
+        <label for="testi-heading-input" class="block text-xs font-bold text-main font-heading">
+          Judul Section Ulasan
+        </label>
+        <span class="text-2xs font-mono text-muted">{countWords(customization.testimonials?.heading)}/{MAX_TITLE_WORDS} kata</span>
+      </div>
       <input
         id="testi-heading-input"
         type="text"
         value={customization.testimonials?.heading ?? ''}
-        on:input={(e) => handleHeadingChange(e.currentTarget.value)}
+        on:input={(e) => handleHeadingChange(clampWords(e.currentTarget.value, MAX_TITLE_WORDS))}
         placeholder="Contoh: Apa Kata Pelanggan Kami"
         class="w-full bg-card text-main border border-light rounded-xl px-3 py-2 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all font-semibold"
       />
     </div>
 
     <div>
-      <label for="testi-subheading-input" class="block text-xs font-bold text-main font-heading mb-1.5">
-        Subjudul / Deskripsi Section
-      </label>
+      <div class="flex items-center justify-between mb-1.5">
+        <label for="testi-subheading-input" class="block text-xs font-bold text-main font-heading">
+          Subjudul / Deskripsi Section
+        </label>
+        <span class="text-2xs font-mono text-muted">{countWords(customization.testimonials?.subheading)}/{MAX_DESCRIPTION_WORDS} kata</span>
+      </div>
       <textarea
         id="testi-subheading-input"
         value={customization.testimonials?.subheading ?? ''}
-        on:input={(e) => handleSubheadingChange(e.currentTarget.value)}
-        rows="2"
+        on:input={(e) => handleSubheadingChange(clampWords(e.currentTarget.value))}
+        rows="4"
         placeholder="Deskripsi singkat seputar kepuasan pelanggan..."
-        class="w-full bg-card text-main border border-light rounded-xl p-3 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-none"
+        class="w-full bg-card text-main border border-light rounded-xl p-3 text-xs sm:text-sm font-sans focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-y min-h-[96px] leading-relaxed"
       ></textarea>
     </div>
   </div>
@@ -179,7 +186,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="space-y-2.5">
           <div>
             <label for={`testi-name-${idx}`} class="block text-xs font-semibold text-secondary mb-1">Nama Pelanggan</label>
             <input
@@ -225,14 +232,17 @@
         </div>
 
         <div>
-          <label for={`testi-comment-${idx}`} class="block text-xs font-semibold text-secondary mb-1">Isi Ulasan / Testimoni</label>
+          <div class="flex items-center justify-between mb-1">
+            <label for={`testi-comment-${idx}`} class="block text-xs font-semibold text-secondary">Isi Ulasan / Testimoni</label>
+            <span class="text-2xs font-mono text-muted">{countWords(item.comment)}/{MAX_DESCRIPTION_WORDS} kata</span>
+          </div>
           <textarea
             id={`testi-comment-${idx}`}
-            rows="2"
+            rows="4"
             value={item.comment}
-            on:input={(e) => handleFieldChange(idx, 'comment', e.currentTarget.value)}
+            on:input={(e) => handleFieldChange(idx, 'comment', clampWords(e.currentTarget.value))}
             placeholder="Komentar kepuasan pelanggan..."
-            class="w-full bg-nested text-main border border-light rounded-lg p-2.5 text-xs font-sans focus:outline-none focus:border-primary resize-none"
+            class="w-full bg-nested text-main border border-light rounded-lg p-2.5 text-xs font-sans focus:outline-none focus:border-primary resize-y min-h-[96px] leading-relaxed"
           ></textarea>
         </div>
       </div>

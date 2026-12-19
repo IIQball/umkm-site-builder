@@ -176,6 +176,14 @@
 
   let currentPage = 1;
   const pageSize = 10;
+  let lastFilterKey = '';
+  $: filterKey = `${searchQuery}|${roleFilter}|${statusFilter}`;
+  $: if (filterKey !== lastFilterKey) {
+    lastFilterKey = filterKey;
+    currentPage = 1;
+  }
+  $: totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
+  $: if (currentPage > totalPages) currentPage = totalPages;
   $: paginatedUsers = filteredUsers.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const roleOptions = [
@@ -254,6 +262,7 @@
           bind:currentPage={currentPage}
           totalItems={filteredUsers.length}
           pageSize={pageSize}
+          autoUpdateUrl={false}
         />
       {/if}
     {/if}

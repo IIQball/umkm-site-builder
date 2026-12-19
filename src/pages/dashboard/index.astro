@@ -100,10 +100,10 @@ if (currentHour >= 4 && currentHour < 11) {
 
     <!-- AI Credit Usage Chart Widget -->
     <div class="animate-fade-in-up delay-400">
-      <TenantUsageChart client:load />
+      <TenantUsageChart client:load showSummaryCards={false} />
     </div>
 
-    <!-- Store Settings Link -->
+    <!-- Quick Links -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in-up delay-500">
       <a href="/dashboard/store" class="group p-6 rounded-3xl bg-card border border-light shadow-xs hover:shadow-md hover:border-primary/40 transition-all">
         <div class="flex items-center justify-between mb-4">
@@ -111,6 +111,13 @@ if (currentHour >= 4 && currentHour < 11) {
           <span class="material-symbols-outlined text-base text-muted group-hover:text-primary transition-colors">arrow_forward</span>
         </div>
         <p class="text-body-base text-secondary">Kelola informasi toko, subdomain, dan kontak bisnis Anda</p>
+      </a>
+      <a href="/dashboard/products" class="group p-6 rounded-3xl bg-card border border-light shadow-xs hover:shadow-md hover:border-primary/40 transition-all">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-muted">Katalog Produk</h3>
+          <span class="material-symbols-outlined text-base text-muted group-hover:text-primary transition-colors">arrow_forward</span>
+        </div>
+        <p class="text-body-base text-secondary">Tambah, ubah, dan kelola stok produk serta varian toko Anda</p>
       </a>
     </div>
   </div>

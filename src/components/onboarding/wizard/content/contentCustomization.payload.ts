@@ -101,6 +101,7 @@ export function buildTemplateCustomizationPayload(
         description: custom.footer.tagline,
         storeHours: custom.footer.storeHours,
         address: custom.footer.address,
+        whatsappNumber: custom.footer.whatsappNumber || '',
         copyrightText: custom.footer.copyrightText,
       },
     },

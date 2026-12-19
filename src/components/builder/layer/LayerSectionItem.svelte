@@ -6,6 +6,7 @@
   import { getSectionNodes, sectionTypeLabels, sectionTypeIcons } from './layerPanel.helpers';
   import { scrollToCanvasElement } from '../canvas/canvasScroll.helpers';
   import AddNodeDropdown from './AddNodeDropdown.svelte';
+  import { getAvailableNodeOptions, canDeleteNode } from './addNode.helpers';
 
   export let section: TemplateSection;
   export let index: number;
@@ -21,6 +22,7 @@
   export let onToggleAddNodeDropdown: (id: string) => void;
 
   $: nodes = getSectionNodes(section);
+  $: canAddNodes = getAvailableNodeOptions(section).length > 0;
 
   const handleSelectSection = () => {
     onSelectNode(section.id, null);
@@ -136,6 +138,7 @@
             <span class="text-xs leading-snug whitespace-normal break-words" title={node.name}>{node.name}</span>
           </div>
 
+          {#if canDeleteNode(section, node.id, nodes.length)}
           <div class="flex items-center gap-0.5 opacity-0 group-hover/node:opacity-100 transition-opacity">
             <Button
               type="button"
@@ -148,10 +151,12 @@
               <Trash2 size={11} />
             </Button>
           </div>
+          {/if}
         </div>
       {/each}
 
-      <!-- Add Element button -->
+      <!-- Add Element button (only shown when removable/addable elements remain) -->
+      {#if canAddNodes}
       <div class="pt-1">
         <Button
           type="button"
@@ -168,6 +173,7 @@
           <AddNodeDropdown {section} onClose={() => onToggleAddNodeDropdown(section.id)} />
         {/if}
       </div>
+      {/if}
     </div>
   {/if}
 </div>

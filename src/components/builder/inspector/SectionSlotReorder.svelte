@@ -3,6 +3,7 @@
   import { Button } from '@/components/ui';
   import type { TemplateSection } from '@/schemas';
   import { editorStore } from '../stores/editorStore';
+  import { canDeleteNode } from '../layer/addNode.helpers';
   import {
     DEFAULT_SLOTS_BY_SECTION,
     SLOT_LABELS,
@@ -216,6 +217,7 @@
       {#each standardElementOrder as slot (slot)}
         <div class="flex items-center justify-between p-2 rounded-lg bg-base-200/50 border border-base-300 text-xs">
           <span class="font-medium text-base-content">{getSlotLabel(slot)}</span>
+          {#if canDeleteNode(section, slot, standardElementOrder.length)}
           <Button
             type="button"
             variant="ghost"
@@ -227,6 +229,7 @@
           >
             <Trash2 size={12} />
           </Button>
+          {/if}
         </div>
       {/each}
 

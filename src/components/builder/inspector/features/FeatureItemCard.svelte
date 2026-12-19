@@ -5,6 +5,16 @@
   import { FEATURE_ICON_OPTIONS } from '../../sections/features/featureIcons';
   import SearchableIconDropdown from '../../inspector/SearchableIconDropdown.svelte';
   import ImageUploadDropzone from '../../inspector/ImageUploadDropzone.svelte';
+  import { validateSafeExternalUrl } from '@/lib/utils/text';
+
+  let linkUrlError = '';
+  function handleLinkBlur(raw: string) {
+    if (!raw.trim()) { linkUrlError = ''; return; }
+    const res = validateSafeExternalUrl(raw);
+    if (!res.ok) { linkUrlError = res.error || 'Tautan tidak aman.'; return; }
+    linkUrlError = '';
+    if (res.normalized !== raw) onFieldChange('linkUrl', res.normalized);
+  }
 
   export let feature: FeatureItem;
   export let index: number;
@@ -100,8 +110,8 @@
         id={`feat-desc-${index}`}
         value={feature.description ?? ''}
         on:input={(e) => onFieldChange('description', e.currentTarget.value)}
-        rows="2"
-        class="w-full px-2.5 py-1.5 bg-base-100 border border-base-300 rounded text-xs text-base-content focus:outline-none focus:border-primary resize-y"
+        rows="3"
+        class="w-full px-2.5 py-2 bg-base-100 border border-base-300 rounded text-xs text-base-content focus:outline-none focus:border-primary resize-y min-h-[84px] leading-relaxed"
         placeholder="Deskripsi singkat keunggulan..."
       ></textarea>
     </div>
@@ -145,10 +155,14 @@
         id={`feat-link-${index}`}
         type="text"
         value={feature.linkUrl ?? ''}
-        on:input={(e) => onFieldChange('linkUrl', e.currentTarget.value)}
-        class="w-full px-2.5 py-1.5 bg-base-100 border border-base-300 rounded text-xs text-base-content focus:outline-none focus:border-primary"
+        on:input={(e) => { linkUrlError = ''; onFieldChange('linkUrl', e.currentTarget.value); }}
+        on:blur={(e) => handleLinkBlur(e.currentTarget.value)}
+        class="w-full px-2.5 py-1.5 bg-base-100 border rounded text-xs text-base-content focus:outline-none focus:border-primary {linkUrlError ? 'border-error' : 'border-base-300'}"
         placeholder="Contoh: #katalog atau https://wa.me/..."
       />
+      {#if linkUrlError}
+        <span class="block text-2xs text-error mt-0.5">{linkUrlError}</span>
+      {/if}
     </div>
 
     <!-- Gambar Fitur (Jika Didukung) -->

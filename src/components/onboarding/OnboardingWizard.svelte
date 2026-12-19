@@ -179,11 +179,25 @@
     }
   }
 
+  function prepareCustomizationPayload(): Record<string, unknown> {
+    contentCustomization.maps = { branchMode, branches };
+    const nextStoreName = storeName.trim();
+    const currentLogoText = contentCustomization.header?.logoText?.trim() || '';
+    if (
+      nextStoreName &&
+      (!currentLogoText ||
+        currentLogoText === 'Toko UMKM' ||
+        currentLogoText === (existingStore?.name || '').trim())
+    ) {
+      contentCustomization.header = { ...contentCustomization.header, logoText: nextStoreName };
+    }
+    return buildTemplateCustomizationPayload(contentCustomization);
+  }
+
   async function handleOnboardSubmit() {
     submitStatus = 'submitting';
     submitError = '';
-    contentCustomization.maps = { branchMode, branches };
-    const custPayload = buildTemplateCustomizationPayload(contentCustomization);
+    const custPayload = prepareCustomizationPayload();
     const res = await submitOnboardStore({
       subdomain, name: storeName.trim(), categoryId, waNumber: waNumber.trim(),
       googleMapsUrl: googleMapsUrl.trim(), address, regionData,
@@ -212,8 +226,7 @@
     if (!existingStore?.id) return;
     submitStatus = 'submitting';
     submitError = '';
-    contentCustomization.maps = { branchMode, branches };
-    const custPayload = buildTemplateCustomizationPayload(contentCustomization);
+    const custPayload = prepareCustomizationPayload();
     const res = await submitUpdateStore({
       storeId: existingStore.id, name: storeName.trim(), categoryId,
       waNumber: waNumber.trim(), googleMapsUrl: googleMapsUrl.trim(),
@@ -258,7 +271,7 @@
         <OnboardingStepSettings
           {templates} {subdomain} bind:selectedTemplateId
           bind:isOpen bind:waCheckoutTemplate {submitStatus} {submitError}
-          {categories} {storeName} {waNumber} {address} {googleMapsUrl}
+          {categories} products={existingStore?.products || []} {isEdit} {storeName} {waNumber} {address} {googleMapsUrl}
           {branchMode} {branches} customization={contentCustomization}
           storeId={existingStore?.id || ''} tenantId={tenantId || ''}
           onPrev={prevStep} onNext={nextStep} onSave={handleEditSubmit}
@@ -273,7 +286,7 @@
       {/if}
     {:else if currentStep === 4}
       <OnboardingStepContent
-        {templates} {categories} {selectedTemplateId} {subdomain} {storeName}
+        {templates} {categories} products={existingStore?.products || []} {selectedTemplateId} {subdomain} {storeName}
         {waNumber} {address} {googleMapsUrl} {branchMode} {branches} {isEdit}
         bind:customization={contentCustomization} {submitStatus} {submitError}
         onPrev={prevStep} onSubmit={isEdit ? handleEditSubmit : handleOnboardSubmit}
